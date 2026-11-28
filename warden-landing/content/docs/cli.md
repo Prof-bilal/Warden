@@ -16,7 +16,7 @@ Every subcommand, flag, and exit behavior below matches the CLI source
 | `warden init` | Writes a draft `policy.yaml` from a trace |
 | `warden logs` | Shows allowed and blocked accesses |
 | `warden agent --policy <file> -- <agent>` | Lets a coding agent work on a sanitized copy of your project ([guide](agent-workspace.md)) |
-| `warden add <server> to <client>` | Connects a catalog server to an MCP client through the sandbox |
+| `warden wrap` | Previews and applies a policy wrapper to an existing local MCP client entry |
 
 ## All commands
 
@@ -269,6 +269,8 @@ that exact version's binary); unstamped source builds report `dev`.
 Accepts `version`, `--version`, `-version`, and `-v`.
 
 ## `warden add`
+
+Deprecated in the 2.0 preview. For new setups, use `warden run` to [start the reviewed Filesystem server](zero-config.md) or `warden wrap` to [connect an existing client entry](ecosystem-setup.md).
 
 Connect one MCP server to one MCP client in a single command, sandboxed behind
 Warden:

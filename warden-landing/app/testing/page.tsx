@@ -15,7 +15,7 @@ import {
 } from "@/lib/testing-evidence";
 
 const DESCRIPTION =
-  "Reproduced Warden test results: the Linux proof harness and the Go test suite, with the platforms still to run clearly marked.";
+  "Warden beta.12 native sandbox checks by platform, with links to CI runs, skipped checks, and the historical Linux proof.";
 
 export const metadata: Metadata = {
   title: { absolute: "Warden test proof, by platform." },
@@ -44,31 +44,34 @@ export const metadata: Metadata = {
   },
 };
 
-type Status = "Verified" | "Partially verified" | "Not yet run";
+type Status = "CI proof passed" | "Some checks skipped" | "Historical run";
 
 const PLATFORMS: {
   name: string;
   backend: string;
   status: Status;
   note: string;
+  evidence: string;
   commands: { label: string; cmd: string }[];
 }[] = [
   {
     name: "Linux",
     backend: "BubbleWrap (bwrap)",
-    status: "Verified",
-    note: `Proof harness and Go suite run on ${RUN_DATE}.`,
+    status: "CI proof passed",
+    note: "Beta.12 Ubuntu CI passed native containment and the sanitized workspace check. The Docker and public registry benchmarks were skipped in this run.",
+    evidence: "https://github.com/Prof-bilal/Warden/actions/runs/45361687931/job/138333061828",
     commands: [
       { label: "Install", cmd: "sudo apt install bubblewrap strace" },
       { label: "Build", cmd: "go build -o warden ./cmd/warden" },
-      { label: "Prove", cmd: "bash testdata/proof/run-proof.sh ./warden" },
+      { label: "Prove", cmd: "warden doctor --prove" },
     ],
   },
   {
     name: "Docker",
-    backend: "Container (all platforms)",
-    status: "Partially verified",
-    note: "Docker backend test passes in the Go suite on the Linux host. Not run on macOS or Windows.",
+    backend: "Docker fallback on Linux x64",
+    status: "Historical run",
+    note: "The October 14, 2026 development build passed 8/8 proof checks on a Linux host. The beta.12 CI run linked above skipped its Docker benchmark.",
+    evidence: "https://github.com/Prof-bilal/Warden/blob/v0.2.0-beta.12/warden-starter/warden/docs/verification/e2e-proof-results.md",
     commands: [
       { label: "Install", cmd: "Install Docker Desktop or Docker Engine" },
       { label: "Pull image", cmd: "docker pull alpine:3.20" },
@@ -78,36 +81,36 @@ const PLATFORMS: {
   {
     name: "macOS",
     backend: "Seatbelt (sandbox-exec)",
-    status: "Not yet run",
-    note: "No proof run has been recorded on macOS.",
+    status: "CI proof passed",
+    note: "Beta.12 hosted macOS CI passed native containment, MCP gateway lifecycle, and Seatbelt integration checks. The public registry benchmark was skipped.",
+    evidence: "https://github.com/Prof-bilal/Warden/actions/runs/45361687931/job/138333061838",
     commands: [
       { label: "Install", cmd: "No installation needed (built into macOS)" },
-      { label: "Build", cmd: "GOOS=darwin go build -o warden-darwin ./cmd/warden" },
-      { label: "Prove", cmd: "bash testdata/proof/run-proof.sh ./warden-darwin" },
+      { label: "Prove", cmd: "warden doctor --prove" },
     ],
   },
   {
     name: "Windows",
     backend: "AppContainer + WFP",
-    status: "Not yet run",
-    note: "No proof run has been recorded on Windows. Requires Windows 10/11 Pro or Enterprise.",
+    status: "Some checks skipped",
+    note: "Beta.12 Windows Server 2022 CI passed native containment. The hosted runner could not open a WFP engine session, so it skipped the native MCP gateway smoke test. The public registry benchmark was also skipped.",
+    evidence: "https://github.com/Prof-bilal/Warden/actions/runs/45361687931/job/138333061916",
     commands: [
-      { label: "Build", cmd: "GOOS=windows go build -o warden.exe ./cmd/warden" },
-      { label: "Prove", cmd: "bash testdata/proof/run-proof.sh ./warden.exe" },
+      { label: "Prove", cmd: "warden doctor --prove" },
     ],
   },
 ];
 
 const STATUS_STYLE: Record<Status, { box: string; dot: string }> = {
-  Verified: {
+  "CI proof passed": {
     box: "border-hair bg-ink-900 text-offwhite",
     dot: "bg-offwhite",
   },
-  "Partially verified": {
+  "Some checks skipped": {
     box: "border-progress/30 bg-progress-subtle text-progress",
     dot: "bg-progress",
   },
-  "Not yet run": {
+  "Historical run": {
     box: "border-hair bg-void text-muted",
     dot: "bg-offwhite/20",
   },
@@ -147,8 +150,9 @@ export default function TestingPage() {
 
       <PageHeader eyebrow="Test proof" title="Warden test proof, by platform.">
         <p className="mt-4 max-w-2xl font-sans text-[14.5px] leading-[1.75] text-muted">
-          Each result below comes from a recorded run. Platforms without a
-          recorded run are marked as not yet run.
+          The native CI results are from the November 24, 2026 run for
+          v0.2.0-beta.12. The Docker result and detailed Linux harness below are
+          earlier snapshots.
         </p>
         <div className="mt-8 flex flex-wrap gap-3">
           <Link
@@ -191,6 +195,9 @@ export default function TestingPage() {
               <p className="mt-3 font-sans text-[12.5px] leading-[1.7] text-muted">
                 {p.note}
               </p>
+              <a href={p.evidence} className="mt-2 inline-block text-xs text-acid underline underline-offset-4">
+                View {p.name} test evidence
+              </a>
               <div className="mt-4 space-y-2">
                 {p.commands.map((c) => (
                   <div key={c.label} className="flex items-start gap-3">
@@ -313,8 +320,9 @@ export default function TestingPage() {
             Audit log from the proof run
           </h2>
           <p className="mt-2 font-sans text-[12.5px] leading-[1.75] text-muted">
-            The run wrote {AUDIT_SUMMARY.total} audit entries. Every blocked access is
-            logged, not silently dropped.
+            The Linux harness recorded {AUDIT_SUMMARY.total} audit entries in this
+            run. Audit coverage varies by backend. See the{" "}
+            <Link href="/docs/security" className="text-acid underline">security model</Link>.
           </p>
           <div className="mt-5 grid gap-px border border-hair bg-hair sm:grid-cols-3">
             <div className="bg-void p-4">

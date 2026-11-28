@@ -22,8 +22,8 @@ export default function RunAnywhere() {
           </div>
         ))}
       </dl>
-      <Link className="home-section-link" href="/compatibility">
-        Check platform compatibility <span aria-hidden="true">→</span>
+      <Link className="home-section-link" href="/docs/install">
+        Check platform requirements <span aria-hidden="true">→</span>
       </Link>
     </section>
   );

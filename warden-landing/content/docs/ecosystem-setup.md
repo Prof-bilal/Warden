@@ -1,31 +1,10 @@
 # Policy packs and reversible MCP setup
 
-These commands are in the current 0.2.0 beta and newer. If `warden add` is not recognized, update with `npm install -g warden-sandbox-cli@beta`. The [setup wizard](/setup) generates local commands. It does not read your computer or accept credentials.
+Install the [2.0 preview CLI](install.md) before running the setup commands.
+The [setup wizard](/setup) generates commands you run locally.
 
-## One command instead of five
-
-If the server you want is a catalog pack (`warden packs list`, filesystem,
-git, memory, github, brave, context7, slack, notion) or **any npm MCP
-package**, `warden add` chains the whole flow for you: sandboxed runtime
-preparation, deny-by-default policy generation, preview + confirmation,
-client config registration, and an undo record.
-
-```bash
-warden add slack to claude-desktop
-warden add notion to claude-desktop
-warden add @scope/mcp-server@1.2.3 to claude-code \
-    --allow-host api.example.com --allow-env SCOPE_KEY
-warden add --list-clients   # read-only view of every detected client config
-```
-
-Any npm package not in the catalog gets a deny-by-default starter policy;
-grant only what it needs with repeatable `--allow-host` / `--allow-env` /
-`--allow-read` / `--allow-write` flags, or bring your own reviewed policy
-with `--policy`. Credentials are reported by name only and never written
-into configs. `--dry-run` previews without writing; `--yes` skips the
-prompt in scripts. Undo with `warden unwrap --client <client> --server
-<entry>`. The manual flow below remains for non-npm runtimes, custom data
-paths, and gateways.
+- **Start a new server.** Use `warden run` with the [reviewed Filesystem launcher](zero-config.md) for a read-only server on Linux. For a custom launcher, follow the [manual policy quickstart](quickstart.md).
+- **Connect an existing server.** Review its policy and use `warden wrap` to preview the client configuration change. The apply flow has a matching undo command.
 
 ## Choose a candidate profile
 

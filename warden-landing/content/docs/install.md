@@ -1,6 +1,6 @@
 # How to Install Warden
 
-Pick one route. All three give you the same single `warden` binary.
+Pick one route to install the `warden` CLI. The npm wrapper and GitHub download use the published binary for your platform.
 
 > **Note:** A Homebrew tap is not available yet.
 
@@ -8,7 +8,7 @@ Pick one route. All three give you the same single `warden` binary.
 
 ### 1. npm (recommended)
 
-Install it globally so the `warden` command is on your `PATH`. The current release is a beta, so the install command uses the `beta` tag. After a stable release is published, drop `@beta` to get it:
+The quickstarts use the 2.0 preview. As of `0.2.0-beta.12`, npm’s `beta` tag tracks that preview, while `latest` points to the earlier `0.1.16` release. Use `@beta` to follow the preview or `@0.2.0-beta.12` to install the exact release shown below. A global install puts `warden` on your `PATH`:
 
 ```bash
 npm install -g warden-sandbox-cli@beta
@@ -27,24 +27,24 @@ A local (project) install puts `warden` only in that project, not on your global
 
 ### 2. GitHub Release
 
-Download the binary for your platform from [Releases](https://github.com/Prof-bilal/Warden/releases), check it against `SHA256SUMS`, and put it on your `PATH`. Linux example:
+Download the binary for your platform from [the beta.12 release](https://github.com/Prof-bilal/Warden/releases/tag/v0.2.0-beta.12), check it against the same release’s `SHA256SUMS`, and put it on your `PATH`. Linux x64 example:
 
 ```bash
-curl -LO https://github.com/Prof-bilal/Warden/releases/latest/download/warden-linux-amd64
-curl -LO https://github.com/Prof-bilal/Warden/releases/latest/download/SHA256SUMS
-sha256sum -c SHA256SUMS --ignore-missing
-chmod +x warden-linux-amd64
-sudo mv warden-linux-amd64 /usr/local/bin/warden
+release=https://github.com/Prof-bilal/Warden/releases/download/v0.2.0-beta.12
+curl -fLO "$release/warden-linux-amd64" &&
+  curl -fLO "$release/SHA256SUMS" &&
+  sha256sum -c SHA256SUMS --ignore-missing &&
+  chmod +x warden-linux-amd64 && ./warden-linux-amd64 --version
 ```
 
-Running `warden` with no command prints usage and exits with code 1. That is expected.
+After the checksum passes and the binary prints `warden version 0.2.0-beta.12`, use `sudo install -m 0755 warden-linux-amd64 /usr/local/bin/warden` to put it on your `PATH`.
 
 ### 3. Build from source
 
-You need **Go 1.24 or newer**:
+You need **Go 1.26 or newer** to build beta.12:
 
 ```bash
-git clone https://github.com/Prof-bilal/Warden.git
+git clone --branch v0.2.0-beta.12 https://github.com/Prof-bilal/Warden.git
 cd Warden/warden-starter/warden
 go build -o warden ./cmd/warden
 ./warden --version

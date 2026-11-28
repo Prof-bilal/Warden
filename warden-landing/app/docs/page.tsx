@@ -29,6 +29,11 @@ export const metadata: Metadata = {
 
 const CARDS = [
   {
+    title: "Run a reviewed MCP server",
+    body: "Start the Filesystem launcher on Linux and share one read-only directory.",
+    href: "/docs/zero-config",
+  },
+  {
     title: "Start with Autopilot",
     body: "Run an approved offline tool on Linux and review workspace changes without writing YAML.",
     href: "/docs/autopilot",

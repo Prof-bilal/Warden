@@ -27,11 +27,20 @@ try {
     for (const pattern of patterns) assert.match(html, pattern);
     evidence.checks.push(path);
   }
-  await page("/", /id="autopilot"/, /Warden Autopilot preview/, /Linux development preview/);
-  await page("/docs/install", /warden-sandbox-cli@beta/);
+  const entryPoints = [/href="\/docs\/zero-config"/, /href="\/docs\/quickstart"/, /href="\/docs\/autopilot"/];
+  await page("/", ...entryPoints, /id="autopilot"/, /Warden Autopilot preview/, /Linux development preview/);
+  await page("/docs/install", /warden-sandbox-cli@beta/, /releases\/download\/v0\.2\.0-beta\.12/);
+  await page("/docs", ...entryPoints);
+  await page("/docs/zero-config", /warden run npx @modelcontextprotocol\/server-filesystem/);
+  await page("/docs/quickstart", /warden run --policy \.\/policy\.yaml/);
+  await page("/docs/autopilot", /warden autopilot setup/);
+  await page("/setup", ...entryPoints);
   await page("/setup/codex", /Warden setup for (?:OpenAI )?Codex/i);
   await page("/setup/claude-code", /Warden setup for Claude Code/i);
-  await page("/v2", /warden-v2-intro\.mp4/, /href="\/#autopilot"/);
+  await page("/v2", ...entryPoints, /warden-v2-intro\.mp4/, /href="\/#autopilot"/);
+  await page("/testing", /138333061916/, /skipped the native MCP gateway smoke test/);
+  await page("/docs/proof", /href="\/testing"/);
+  await page("/compatibility", /href="\/testing"/);
   const bad = await fetch(base + "/api/install", { method: "POST", body: "invalid fixture JSON", signal: AbortSignal.timeout(15000) });
   assert.equal(bad.status, 400);
   assert.deepEqual(await bad.json(), { ok: false, error: "invalid JSON" });

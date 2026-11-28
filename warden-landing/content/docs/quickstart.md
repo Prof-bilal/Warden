@@ -2,7 +2,7 @@
 
 Use this guide when you want to define the sandbox permissions yourself. For approved offline tasks on Linux, start with the [Autopilot quickstart](autopilot.md). To start the reviewed Filesystem MCP server without writing YAML, follow the [zero-config quickstart](zero-config.md).
 
-This takes about five minutes. You will write a small policy, run a program inside Warden, and see a blocked access in the audit log.
+This example uses Linux and `/bin/cat`. You’ll write a small policy, run a program inside Warden, and inspect the audit log. For other platforms, start with the [platform setup and test commands](testing-platforms.md).
 
 **Before you start:** install Warden and make sure `warden doctor` says **READY** (see [Install](install.md)).
 
@@ -83,7 +83,7 @@ The file is not hidden behind a permission error. It does not exist inside the s
 warden logs --tail 5
 ```
 
-Each line is one access the program attempted, in JSON, with `"allowed":true` or `"allowed":false`. Blocked lines name the exact path or host, so when a program needs something new, you add that one grant to the policy and run again.
+Look for the file decision with `"allowed":false` in the Linux log. If a program needs a path you intended to share, review that path before changing the policy. [Audit coverage varies by backend](security.md).
 
 ## Next steps
 
