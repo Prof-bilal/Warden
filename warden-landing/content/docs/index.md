@@ -48,7 +48,7 @@ If a local coding agent needs to edit your project, use an [AI agent workspace](
 - **Files:** Only the paths you grant exist inside the sandbox, read-only or read-write as you choose. Everything else is not there at all, so the program cannot even see it.
 - **Network:** Only the hosts you allow can be reached. Other hosts are blocked before DNS lookup.
 - **Environment:** Only the variables you name are passed in. Your shell environment does not leak in by default.
-- **Audit log:** Every access, allowed and blocked, is recorded. Run `warden logs` to see what a program tried to do.
+- **Audit log:** Run `warden logs` to inspect recorded decisions. The [security model](security.md) describes what each backend records.
 - **One binary:** No daemon and no container per run. Sandboxing a program is about as easy as running it.
 
 ## Proven against real servers
@@ -60,7 +60,7 @@ Warden is tested against 18 real MCP servers: 14 pass, 2 pass with conditions, a
 ## Get started
 
 1. **[Install](install.md):** Linux, macOS, Windows, Docker fallback, or build from source.
-2. **[Quickstart](quickstart.md):** Your first sandboxed run in about five minutes.
+2. **Run your first tool.** [Start the reviewed Filesystem MCP server on Linux](zero-config.md), [sandbox a local command with a policy](quickstart.md), or [try Autopilot for an offline Linux task](autopilot.md).
 3. **[Protect an AI agent](agent-workspace.md):** Let an agent edit code without seeing your secrets.
 4. **[Example policies](examples.md):** Copy-paste policies for filesystem, GitHub, Slack, Postgres, and Brave Search.
 5. **[Schema reference](schema.md):** Every `policy.yaml` field.

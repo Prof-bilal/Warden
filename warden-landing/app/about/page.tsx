@@ -45,26 +45,24 @@ const REPO = "https://github.com/Prof-bilal/Warden";
 const STATS: [string, string][] = [
   ["100%", "open source · MIT"],
   ["3", "OS-native backends"],
-  ["18", "servers tested"],
-  ["7/7", "escape tests contained"],
 ];
 
 const PRINCIPLES = [
   {
     title: "Deny by default",
-    body: "Unlisted paths, hosts, and env vars are invisible, not merely blocked.",
+    body: "The sandbox policy controls which paths, hosts, and environment variables a process can access.",
   },
   {
     title: "Fail closed",
     body: "No valid backend means no run. Warden never falls back silently.",
   },
   {
-    title: "Everything logged",
-    body: "Every allow and deny lands in a JSONL audit log you can grep.",
+    title: "Inspectable logs",
+    body: "Warden records decisions in a JSONL audit log. Coverage varies by sandbox backend.",
   },
   {
     title: "OS-native",
-    body: "Bubblewrap, Seatbelt, AppContainer, one static binary, near-zero cost.",
+    body: "Warden uses bubblewrap on Linux, Seatbelt on macOS, and AppContainer on Windows.",
   },
 ];
 
@@ -113,7 +111,7 @@ export default function About() {
       <section className="border-b border-hair">
         <div className="px-6 py-12 md:py-14">
           <Reveal>
-            <StatRow stats={STATS} className="border border-hair" />
+            <StatRow stats={STATS} className="border border-hair sm:grid-cols-2" />
           </Reveal>
         </div>
       </section>

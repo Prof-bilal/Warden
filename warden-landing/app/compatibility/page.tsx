@@ -81,6 +81,10 @@ export default function Page() {
         outside the policy. It made no model turn. Desktop UI and other native
         platforms still need their own workflow checks.
       </p>
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        For OS-level containment results and runner limitations, see{" "}
+        <Link href="/testing" className="text-blueprint underline underline-offset-4">the platform test evidence</Link>.
+      </p>
       <div className="mt-8 grid gap-6 md:grid-cols-2">
         <section className="rounded-xl border border-ink-700 p-6">
           <h2 className="font-mono text-[1.1rem] font-semibold text-offwhite">Custom agents & SDKs</h2>

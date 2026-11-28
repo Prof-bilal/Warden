@@ -41,22 +41,22 @@ export const metadata: Metadata = {
 
 const workflows = [
   {
-    title: "Check package releases",
-    body: "Install Guard checks npm and PyPI releases before installation. Its default 48-hour cooldown gives new releases time to be reviewed.",
-    href: "#install-guard",
-    link: "See the npm workflow",
-  },
-  {
     title: "Run a reviewed MCP server",
-    body: "The bundled Filesystem pack selects an exact release and gives the server read-only access to a chosen data directory. Start without writing YAML.",
+    body: "On Linux, start the bundled Filesystem launcher with read-only access to a directory you choose.",
     href: "/docs/zero-config",
     link: "Run the Filesystem quickstart",
   },
   {
-    title: "Pin MCP tool definitions",
-    body: "Enable pinning on the bridge to record each allowed tool’s first observed definition. A change hides the tool, denies calls, and leaves a journal entry for review.",
-    href: "/docs/mcp-tool-pins",
-    link: "Set up tool pins",
+    title: "Sandbox a local tool",
+    body: "Write a policy for the files, network destinations, and environment variables your command needs.",
+    href: "/docs/quickstart",
+    link: "Run a tool with a policy",
+  },
+  {
+    title: "Try Autopilot for an offline task",
+    body: "In the Linux preview, approve an installed tool and run it in a read-only workspace without writing YAML.",
+    href: "/docs/autopilot",
+    link: "Run the Autopilot quickstart",
   },
 ];
 
@@ -67,12 +67,6 @@ const permissions = [
   ["Network", "Allow the destinations a tool needs and block connections to other hosts."],
   ["Environment", "Pass selected environment variables without exposing the whole shell."],
   ["Runtime limits", "Set resource limits and timeouts for sandboxed processes."],
-];
-
-const proofStats = [
-  ["18", "MCP fixtures"],
-  ["8/8", "Linux proof checks"],
-  ["7/7", "Attack simulations contained"],
 ];
 
 export default function Home() {
@@ -127,11 +121,7 @@ export default function Home() {
       <Hero />
 
       <section id="warden-2" className="home-section" aria-labelledby="warden-2-title">
-        <h2 id="warden-2-title" className="accent-heading">What’s new in Warden 2.0</h2>
-        <p className="home-intro">
-          Check the package you install, control what the server can access, and review
-          changes to the tools it exposes.
-        </p>
+        <h2 id="warden-2-title" className="accent-heading">Start with the Warden 2.0 preview</h2>
         <div className="home-grid home-workflows">
           {workflows.map(({ title, body, href, link }) => (
             <article key={href}>
@@ -144,9 +134,9 @@ export default function Home() {
           ))}
         </div>
         <div className="home-actions">
+          <Link href="#install-guard">Review package installs <span aria-hidden="true">→</span></Link>
+          <Link href="/docs/mcp-tool-pins">Pin MCP tool definitions <span aria-hidden="true">→</span></Link>
           <Link href="/v2">Explore the Warden 2.0 preview <span aria-hidden="true">→</span></Link>
-          <Link href="#autopilot">See the Autopilot benchmark <span aria-hidden="true">→</span></Link>
-          <Link href="/docs/migration">Preview your migration <span aria-hidden="true">→</span></Link>
         </div>
       </section>
 
@@ -238,16 +228,8 @@ export default function Home() {
           Warden publishes compatibility fixtures, sandbox proof harnesses, and platform
           limitations. Verification maturity varies by operating system.
         </p>
-        <dl className="home-grid home-metrics">
-          {proofStats.map(([value, label]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </div>
-          ))}
-        </dl>
-        <Link className="home-section-link" href="/docs/proof">
-          Read the verification notes <span aria-hidden="true">→</span>
+        <Link className="home-section-link" href="/testing">
+          Browse recorded test results <span aria-hidden="true">→</span>
         </Link>
       </section>
 
