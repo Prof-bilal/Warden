@@ -143,6 +143,54 @@ The agent cannot provide a different URL, request body, or credential. The
 destination must be an exact HTTPS host allowed by the network policy. Treat
 the chosen API as a trusted recipient and use a narrowly scoped token.
 
+## Host-side broker & `warden console`
+
+For interactive sessions that need risk-tiered HTTP `GET` recipes, two-stage
+`npm publish`, or read-only outside-file snapshots without restarting the
+sandbox, configure `broker:` in the policy (alongside `agent:`):
+
+```yaml
+limits:
+  timeout_s: 0  # Recommended for interactive sessions with ask approvals
+
+broker:
+  approval_timeout_s: 120
+  recipes:
+    github_me:
+      kind: http_get
+      risk: allow
+      url: https://api.github.com/user
+      bearer_env: GITHUB_TOKEN
+    publish_pkg:
+      kind: npm_publish
+      risk: ask
+      bearer_env: NPM_TOKEN
+      network_allow: [https://registry.npmjs.org]
+  outside_files:
+    allow:
+      nginx_err: /var/log/nginx/error.log
+    ask_arbitrary: true
+    max_bytes: 8388608
+    max_session_bytes: 67108864
+    max_session_files: 32
+```
+
+Attach a separate terminal for `ask` approvals:
+
+```sh
+warden console [--session <id>]
+```
+
+Inside the sandbox, agents invoke `$WARDEN_EXEC_BIN agent exec`:
+
+* `warden agent exec --recipe <name>` (HTTP `GET`)
+* `warden agent exec --recipe <name> --tarball <pkg>.tgz` (two-stage `npm publish` with `--ignore-scripts` on the host)
+* `warden agent exec --read-file <alias-or-abs-path>` (delivers a `0444` scrubbed snapshot in `.warden/outside/<id>-<basename>`)
+
+On Windows, brokered `warden agent` sessions require an elevated Administrator
+terminal for WFP loopback filtering; run `warden console` in a matching elevated
+terminal so it can read the owner-protected session file in `audit.StateDir()/sessions/`.
+
 ## Platform behavior and limits
 
 - Linux uses bubblewrap.

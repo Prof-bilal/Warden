@@ -204,3 +204,36 @@ func TestBuildSeatbeltProfileIncludesExeParent(t *testing.T) {
 		t.Fatalf("profile missing exe parent map grant %q\n%s", wantMap, profile)
 	}
 }
+
+func TestBuildSeatbeltProfileAgentSocketKeepsWardenReadOnlyAndExecBinLiteral(t *testing.T) {
+	skipOnWindows(t)
+	dir := t.TempDir()
+	wardenDir := filepath.Join(dir, ".warden")
+	if err := os.MkdirAll(filepath.Join(wardenDir, "outside"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	sock := filepath.Join(wardenDir, "broker.sock")
+	execBin := "/opt/warden-shared/bin/warden"
+	profile, err := BuildSeatbeltProfile([]string{"/usr/bin/true"}, policy.Policy{
+		Filesystem:    policy.Filesystem{Write: []string{dir}},
+		ReadOnlyPaths: []string{wardenDir},
+		AgentSocket:   sock,
+		ExecBin:       execBin,
+	}, "/tmp/warden/egress.sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(profile, `(allow file-read* file-write* (subpath "`+wardenDir+`"))`) {
+		t.Fatalf("AgentSocket dir rule must not grant file-write* on .warden:\n%s", profile)
+	}
+	if !strings.Contains(profile, `(allow file-read* file-write* (literal "`+sock+`"))`) {
+		t.Fatalf("missing broker.sock literal rw grant:\n%s", profile)
+	}
+	if !strings.Contains(profile, `(allow file-read* (literal "`+execBin+`"))`) ||
+		!strings.Contains(profile, `(allow file-map-executable (literal "`+execBin+`"))`) {
+		t.Fatalf("missing ExecBin literal grants:\n%s", profile)
+	}
+	if strings.Contains(profile, `(subpath "/opt/warden-shared/bin")`) {
+		t.Fatalf("ExecBin must not grant sibling parent directory:\n%s", profile)
+	}
+}

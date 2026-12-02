@@ -26,6 +26,12 @@ func TestUnprivilegedRefusesNetworkAllowlist(t *testing.T) {
 	if err := checkUnprivilegedPolicy(policy.Policy{}); err != nil {
 		t.Fatalf("policy without network grants refused: %v", err)
 	}
+	if err := checkUnprivilegedPolicy(policy.Policy{AgentSocket: "tcp://127.0.0.1:1234/tok"}); err == nil || !strings.Contains(err.Error(), "broker") {
+		t.Fatalf("AgentSocket checkUnprivilegedPolicy = %v, want broker refusal", err)
+	}
+	if err := checkUnprivilegedPolicy(policy.Policy{Broker: &policy.Broker{}}); err == nil || !strings.Contains(err.Error(), "broker") {
+		t.Fatalf("Broker checkUnprivilegedPolicy = %v, want broker refusal", err)
+	}
 }
 
 // TestEscapeUnprivilegedNetworkBlocked: in unprivileged mode the AppContainer

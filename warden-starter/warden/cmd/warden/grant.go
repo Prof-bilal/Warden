@@ -183,6 +183,9 @@ func explainDeniedEvents(w io.Writer, events []audit.Event) error {
 			continue
 		}
 		fmt.Fprintf(&out, "%q %q was denied or failed", event.Type, event.Resource)
+		if event.SessionID != "" || event.RequestID != "" {
+			fmt.Fprintf(&out, " (session=%q request=%q)", event.SessionID, event.RequestID)
+		}
 		if event.Reason != "" {
 			fmt.Fprintf(&out, ": %q", event.Reason)
 		}

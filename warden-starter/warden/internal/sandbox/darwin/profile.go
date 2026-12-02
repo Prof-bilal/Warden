@@ -236,12 +236,21 @@ func BuildSeatbeltProfile(cmd []string, p policy.Policy, socketPath string) (str
 		writeLiteralAllow(&b, "file-read-metadata", variant)
 		writeSubpathAllow(&b, "file-read*", variant)
 	}
+	if p.ExecBin != "" {
+		if !filepath.IsAbs(p.ExecBin) {
+			return "", fmt.Errorf("exec binary %q must be absolute", p.ExecBin)
+		}
+		for _, variant := range symlinkVariants(p.ExecBin) {
+			writeLiteralAllow(&b, "file-read*", variant)
+			writeLiteralAllow(&b, "file-map-executable", variant)
+		}
+	}
 	if p.AgentSocket != "" && !strings.HasPrefix(p.AgentSocket, "tcp://") {
 		for _, variant := range symlinkVariants(p.AgentSocket) {
 			writeLiteralAllow(&b, "file-read* file-write*", variant)
 		}
 		for _, variant := range symlinkVariants(filepath.Dir(p.AgentSocket)) {
-			writeSubpathAllow(&b, "file-read* file-write*", variant)
+			writeSubpathAllow(&b, "file-read*", variant)
 		}
 	}
 

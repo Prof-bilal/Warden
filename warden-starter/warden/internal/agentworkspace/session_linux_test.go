@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/warden-sandbox/warden/internal/broker"
 	"github.com/warden-sandbox/warden/internal/policy"
 )
 
@@ -141,7 +142,16 @@ func TestProjectionExclusionsAndEnvironment(t *testing.T) {
 	os.Mkdir(filepath.Join(root, ".git"), 0700)
 	os.WriteFile(filepath.Join(root, ".git", "history"), []byte("old-secret"), 0600)
 	os.WriteFile(filepath.Join(root, "denied"), []byte("secret"), 0600)
-	p := policy.Policy{Filesystem: policy.Filesystem{Write: []string{root}, Deny: []string{filepath.Join(root, "denied")}}, Env: policy.Env{Allow: []string{"PATH", "KEY"}}, Agent: &policy.Agent{Workspace: root, Redaction: policy.Redaction{Env: []string{"KEY"}}}}
+	p := policy.Policy{
+		Filesystem: policy.Filesystem{Write: []string{root}, Deny: []string{filepath.Join(root, "denied")}},
+		Env:        policy.Env{Allow: []string{"PATH", "KEY", "BROKER_TOK"}},
+		Agent:      &policy.Agent{Workspace: root, Redaction: policy.Redaction{Env: []string{"KEY"}}},
+		Broker: &policy.Broker{
+			Recipes: map[string]policy.Recipe{
+				"r": {Kind: "http_get", Risk: "allow", URL: "https://api.example.com/a", Header: "Authorization", BearerEnv: "BROKER_TOK"},
+			},
+		},
+	}
 	s, err := Prepare(p)
 	if err != nil {
 		t.Fatal(err)
@@ -152,10 +162,20 @@ func TestProjectionExclusionsAndEnvironment(t *testing.T) {
 			t.Fatal("excluded path copied")
 		}
 	}
+	if info, err := os.Stat(filepath.Join(s.Dir, ".warden", "outside")); err != nil || !info.IsDir() {
+		t.Fatalf(".warden/outside missing: %v", err)
+	}
+	hasExecBin := false
 	for _, name := range s.Policy.Env.Allow {
-		if name == "KEY" {
-			t.Fatal("secret env forwarded")
+		if name == "KEY" || name == "BROKER_TOK" {
+			t.Fatalf("secret env %q forwarded", name)
 		}
+		if name == "WARDEN_EXEC_BIN" {
+			hasExecBin = true
+		}
+	}
+	if !hasExecBin {
+		t.Fatal("WARDEN_EXEC_BIN missing from projected.Env.Allow")
 	}
 	if len(s.Policy.ReadOnlyPaths) != 3 {
 		t.Fatal("notice not read-only")
@@ -218,7 +238,7 @@ func TestMissingHostParentRejectsBeforeAnyWrite(t *testing.T) {
 }
 func TestPublicAddresses(t *testing.T) {
 	for _, s := range []string{"127.0.0.1", "::1", "10.0.0.1", "169.254.169.254", "100.64.0.1", "2001:db8::1", "::ffff:192.168.1.1"} {
-		if publicIP(net.ParseIP(s)) {
+		if broker.PublicIP(net.ParseIP(s)) {
 			t.Fatalf("allowed %s", s)
 		}
 	}
@@ -287,7 +307,7 @@ func TestAgentInstructionsStayInProjection(t *testing.T) {
 	defer s.Close()
 	for _, name := range []string{"AGENTS.md", "CLAUDE.md"} {
 		b, _ := os.ReadFile(filepath.Join(s.Dir, name))
-		if !bytes.Contains(b, []byte("hidden from you")) {
+		if !bytes.Contains(b, []byte("hidden from you")) || !bytes.Contains(b, []byte("$WARDEN_EXEC_BIN agent exec --recipe")) {
 			t.Fatal("agent notice missing")
 		}
 	}

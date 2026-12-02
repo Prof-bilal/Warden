@@ -40,7 +40,7 @@ import (
 
 // allCommands lists every user-facing command name for help discovery and
 // suggestion matching. Internal commands (like __proxy-bridge) are excluded.
-var allCommands = []string{"agent", "run", "trace", "init", "logs", "doctor", "gateway", "proxy", "k8s", "version", "update", "help", "packs", "clients", "add", "wrap", "unwrap", "inventory", "connect", "serve", "stop", "creator", "policy-diff", "report", "mcp", "validate", "guard", "grant", "hook", "learn", "migrate"}
+var allCommands = []string{"agent", "console", "run", "trace", "init", "logs", "doctor", "gateway", "proxy", "k8s", "version", "update", "help", "packs", "clients", "add", "wrap", "unwrap", "inventory", "connect", "serve", "stop", "creator", "policy-diff", "report", "mcp", "validate", "guard", "grant", "hook", "learn", "migrate"}
 
 func main() {
 	selfupdate.SetCurrentVersion(version.Version)
@@ -70,8 +70,8 @@ func main() {
 	}
 	switch os.Args[1] {
 	case "agent":
-		if hasHelpFlag(os.Args[2:]) {
-			fmt.Fprintln(os.Stdout, "warden agent --policy policy.yaml [--backend auto|linux|seatbelt|windows] -- <agent command>\nwarden agent exec --profile NAME\nSanitized workspace; declared secret fields are hidden; review required before host changes.\nSupported natively on Linux, macOS and Windows. See docs/agent-workspace.md for limits.")
+		if len(os.Args) > 2 && os.Args[2] != "exec" && hasHelpFlag(os.Args[2:]) {
+			fmt.Fprintln(os.Stdout, "warden agent --policy policy.yaml [--backend auto|linux|seatbelt|windows] [--wait-for-console <dur>] -- <agent command>\nwarden agent exec [--profile NAME | --recipe NAME [--tarball FILE] | --read-file PATH]\nSanitized workspace with host broker; declared secrets are hidden; review required before host changes.\nSupported natively on Linux, macOS and Windows. See docs/agent-workspace.md for limits.")
 			return
 		}
 		code, err := cmdAgent(os.Args[2:])
@@ -82,6 +82,12 @@ func main() {
 			}
 		}
 		os.Exit(code)
+	case "console":
+		if hasHelpFlag(os.Args[2:]) {
+			printConsoleHelp()
+			return
+		}
+		os.Exit(cmdConsole(os.Args[2:]))
 	case "connect", "serve", "stop":
 		if hasHelpFlag(os.Args[2:]) {
 			printConnectHelp(os.Args[1])
@@ -316,6 +322,7 @@ func printUsage() {
 	fmt.Fprintln(os.Stderr, "")
 	fmt.Fprintln(os.Stderr, ui.Bold("Commands:"))
 	fmt.Fprintln(os.Stderr, "  agent      Edit a sanitized workspace with protected secret fields")
+	fmt.Fprintln(os.Stderr, "  console    Attach to an active agent broker approval console")
 	fmt.Fprintln(os.Stderr, "  init       Create a security policy")
 	fmt.Fprintln(os.Stderr, "  run        Run an MCP server in the sandbox")
 	fmt.Fprintln(os.Stderr, "  trace      Record access attempts for policy generation")
@@ -370,7 +377,9 @@ func printUsage() {
 func printCommandHelp(cmd string) {
 	switch cmd {
 	case "agent":
-		fmt.Fprintln(os.Stderr, "warden agent --policy policy.yaml -- <agent command>\nwarden agent exec --profile NAME\nSanitized workspace with reviewed apply. See docs/agent-workspace.md.")
+		fmt.Fprintln(os.Stderr, "warden agent --policy policy.yaml [--backend auto|linux|seatbelt|windows] [--wait-for-console <dur>] -- <agent command>\nwarden agent exec [--profile NAME | --recipe NAME [--tarball FILE] | --read-file PATH]\nSanitized workspace with host broker and reviewed apply. See docs/agent-workspace.md.")
+	case "console":
+		printConsoleHelp()
 	case "connect", "serve", "stop":
 		printConnectHelp(cmd)
 	case "creator", "policy-diff", "report":
@@ -420,6 +429,18 @@ func printCommandHelp(cmd string) {
 		fmt.Fprintf(os.Stderr, "Run:\n\n  warden help\n\nto see available commands.\n")
 		os.Exit(1)
 	}
+}
+
+func printConsoleHelp() {
+	fmt.Fprintln(os.Stderr, "warden console [--session <id>]")
+	fmt.Fprintln(os.Stderr, "")
+	fmt.Fprintln(os.Stderr, "Attach to an active warden agent broker approval console.")
+	fmt.Fprintln(os.Stderr, "")
+	fmt.Fprintln(os.Stderr, "Decisions:")
+	fmt.Fprintln(os.Stderr, "  <id> y           Allow request once")
+	fmt.Fprintln(os.Stderr, "  <id> s           Allow matching target for the rest of the session")
+	fmt.Fprintln(os.Stderr, "  <id> n [reason]  Deny request")
+	fmt.Fprintln(os.Stderr, "  <id> otp <code>  Provide 2FA one-time password for npm_publish")
 }
 
 // suggestCommand returns the closest command name for a typo, or "" if none

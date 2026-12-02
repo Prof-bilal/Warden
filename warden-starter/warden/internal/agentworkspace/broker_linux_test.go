@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/warden-sandbox/warden/internal/audit"
+	"github.com/warden-sandbox/warden/internal/broker"
 	"github.com/warden-sandbox/warden/internal/policy"
 )
 
@@ -22,6 +23,7 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 
 func TestBrokerFixedOperationRedactsEchoAndAuditsNames(t *testing.T) {
 	secret := "credential-test-123"
+	t.Setenv("TOKEN", secret)
 	var logs bytes.Buffer
 	calls := 0
 	client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
@@ -31,7 +33,11 @@ func TestBrokerFixedOperationRedactsEchoAndAuditsNames(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Header: http.Header{"Set-Cookie": []string{secret}}, Body: io.NopCloser(strings.NewReader(secret + " " + base64.StdEncoding.EncodeToString([]byte(secret))))}, nil
 	})}
-	h := brokerHandler(map[string]policy.SecretProfile{"status": {URL: "https://api.example.com/status", Env: "TOKEN"}}, map[string]string{"status": secret}, audit.New(&logs), client)
+	h := broker.Handler(broker.Config{
+		Profiles:   map[string]policy.SecretProfile{"status": {URL: "https://api.example.com/status", Env: "TOKEN"}},
+		Logger:     audit.New(&logs),
+		HTTPClient: client,
+	})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest("GET", "/profiles/status", nil))
 	if calls != 1 || res.Code != 200 || strings.Contains(res.Body.String(), secret) || res.Header().Get("Set-Cookie") != "" {
@@ -59,12 +65,18 @@ func TestBrokerFixedOperationRedactsEchoAndAuditsNames(t *testing.T) {
 type failedWriter struct{}
 
 func (failedWriter) Write([]byte) (int, error) { return 0, errors.New("audit failed") }
+
 func TestBrokerFailsClosedWithoutAudit(t *testing.T) {
+	t.Setenv("TOKEN", "secret")
 	client := &http.Client{Transport: roundTrip(func(*http.Request) (*http.Response, error) {
 		t.Fatal("upstream reached without audit")
 		return nil, nil
 	})}
-	h := brokerHandler(map[string]policy.SecretProfile{"status": {URL: "https://api.example.com/status"}}, map[string]string{"status": "secret"}, audit.New(failedWriter{}), client)
+	h := broker.Handler(broker.Config{
+		Profiles:   map[string]policy.SecretProfile{"status": {URL: "https://api.example.com/status", Env: "TOKEN"}},
+		Logger:     audit.New(failedWriter{}),
+		HTTPClient: client,
+	})
 	res := httptest.NewRecorder()
 	h.ServeHTTP(res, httptest.NewRequest("GET", "/profiles/status", nil))
 	if res.Code != 500 {

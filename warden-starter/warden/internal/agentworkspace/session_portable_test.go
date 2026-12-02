@@ -40,6 +40,12 @@ func TestPortableProjectionPreservesProtectedValues(t *testing.T) {
 	if bytes.Contains(b, []byte("hidden-value")) || !bytes.Contains(b, []byte("__WARDEN_REDACTED_")) {
 		t.Fatal("portable projection did not redact the protected value")
 	}
+	if secrets := s.RedactedSecrets(); len(secrets) != 1 || secrets[0] != "hidden-value" {
+		t.Fatalf("RedactedSecrets = %v, want [hidden-value]", secrets)
+	}
+	if info, err := os.Stat(filepath.Join(s.Dir, ".warden", "outside")); err != nil || !info.IsDir() {
+		t.Fatalf(".warden/outside missing: %v", err)
+	}
 	if err = os.WriteFile(projected, bytes.ReplaceAll(b, []byte("DEBUG=false"), []byte("DEBUG=true")), 0600); err != nil {
 		t.Fatal(err)
 	}

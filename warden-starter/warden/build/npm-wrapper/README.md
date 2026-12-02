@@ -79,6 +79,12 @@ warden trace -- node server.js
 # Generate a starter policy from a trace log
 warden init --log log.json --output policy.yaml
 
+# Run a coding agent in a sanitized workspace with a host-side broker
+warden agent --policy policy.yaml -- bash
+
+# Review ask-tier broker requests and EOTP prompts from another terminal
+warden console
+
 # Check for / apply updates (requires a release that includes `warden update`)
 warden update --check
 warden update

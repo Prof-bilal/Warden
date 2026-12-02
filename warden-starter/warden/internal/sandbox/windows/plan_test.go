@@ -291,3 +291,26 @@ func TestChooseWorkDir(t *testing.T) {
 		t.Errorf("no grants: got %q, want exe dir", got)
 	}
 }
+
+func TestDeriveFilesystemGrantsExecBin(t *testing.T) {
+	p := policy.Policy{
+		Filesystem: policy.Filesystem{Write: []string{`C:\work\projection`}},
+		ExecBin:    `C:\opt\warden\warden.exe`,
+	}
+	grants, err := deriveFilesystemGrants(`C:\tools\codex.exe`, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, g := range grants {
+		if strings.EqualFold(g.Path, `C:\opt\warden\warden.exe`) {
+			found = true
+			if g.AccessMode != grantAccess || g.AccessMask != accessRead|accessExec {
+				t.Fatalf("ExecBin grant = %+v, want read+exec", g)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("missing ExecBin grant in %+v", grants)
+	}
+}

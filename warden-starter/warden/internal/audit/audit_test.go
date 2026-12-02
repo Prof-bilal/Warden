@@ -7,8 +7,8 @@ import (
 )
 
 func TestEventOptionalFields(t *testing.T) {
-	event := Event{Cmd: "node", Tool: "read_file", PID: 42, Hash: "abc", Kind: "command"}
-	want := map[string]any{"cmd": "node", "tool": "read_file", "pid": float64(42), "hash": "abc", "kind": "command"}
+	event := Event{Cmd: "node", Tool: "read_file", PID: 42, Hash: "abc", Kind: "command", SessionID: "sess-1", RequestID: "7", RiskTier: "ask"}
+	want := map[string]any{"cmd": "node", "tool": "read_file", "pid": float64(42), "hash": "abc", "kind": "command", "session_id": "sess-1", "request_id": "7", "risk_tier": "ask"}
 	for _, input := range []Event{{}, event} {
 		data, err := json.Marshal(input)
 		if err != nil {

@@ -549,3 +549,61 @@ type outputCheck struct {
 	field    string // "stdout" or "stderr"
 	contains string
 }
+
+func TestAgentAndConsoleHelpOutput(t *testing.T) {
+	bin := buildWarden(t)
+	cases := []struct {
+		name  string
+		args  []string
+		field string
+		want  []string
+	}{
+		{
+			name:  "warden agent --help",
+			args:  []string{"agent", "--help"},
+			field: "stdout",
+			want:  []string{"--wait-for-console", "--recipe", "--tarball", "--read-file", "--profile"},
+		},
+		{
+			name:  "warden help agent",
+			args:  []string{"help", "agent"},
+			field: "stderr",
+			want:  []string{"--wait-for-console", "--recipe", "--tarball", "--read-file", "--profile"},
+		},
+		{
+			name:  "warden agent exec --help",
+			args:  []string{"agent", "exec", "--help"},
+			field: "stderr",
+			want:  []string{"--recipe", "--tarball", "--read-file", "--profile"},
+		},
+		{
+			name:  "warden help console",
+			args:  []string{"help", "console"},
+			field: "stderr",
+			want:  []string{"warden console", "--session", "<id> otp <code>"},
+		},
+		{
+			name:  "warden console --help",
+			args:  []string{"console", "--help"},
+			field: "stderr",
+			want:  []string{"warden console", "--session"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			stdout, stderr, code := runWarden(t, bin, []string{"NO_COLOR=1"}, tc.args...)
+			if code != 0 {
+				t.Fatalf("exit code = %d, stderr=%q", code, stderr)
+			}
+			got := stdout
+			if tc.field == "stderr" {
+				got = stderr
+			}
+			for _, w := range tc.want {
+				if !strings.Contains(got, w) {
+					t.Errorf("%s %s missing %q in:\n%s", tc.name, tc.field, w, got)
+				}
+			}
+		})
+	}
+}

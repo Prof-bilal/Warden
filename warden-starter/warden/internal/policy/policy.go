@@ -32,11 +32,15 @@ type Policy struct {
 	TemporaryGrants []TemporaryGrant `yaml:"temporary_grants,omitempty"`
 	Guard           *InstallGuard    `yaml:"guard,omitempty"`
 	Agent           *Agent           `yaml:"agent,omitempty"`
+	Broker          *Broker          `yaml:"broker,omitempty"`
 	// ReadOnlyPaths are supervisor-owned overlays, never policy input.
 	ReadOnlyPaths []string `yaml:"-"`
 	// AgentSocket is a supervisor-owned credential broker endpoint. It is
 	// never accepted from policy input and is populated only for `warden agent`.
 	AgentSocket string `yaml:"-"`
+	// ExecBin is the supervisor-resolved executable path for sandbox binary
+	// access grants on macOS/Windows. It is never accepted from policy input.
+	ExecBin string `yaml:"-"`
 	// AgentCwd is the sanitized projection working directory for `warden agent`.
 	AgentCwd string `yaml:"-"`
 	// Command is how to start the sandboxed server. Optional in the file
@@ -253,6 +257,11 @@ func (p *Policy) ResolvePaths(dir string) error {
 			grant.Path = r
 		}
 	}
+	if p.Broker != nil {
+		if err := p.Broker.resolve(absDir); err != nil {
+			return fmt.Errorf("broker: %w", err)
+		}
+	}
 	return nil
 }
 
@@ -291,6 +300,14 @@ func (p *Policy) Validate() error {
 	}
 	if p.Agent != nil {
 		if err := p.Agent.validate(*p); err != nil {
+			return err
+		}
+	}
+	if p.Broker != nil {
+		if p.Agent == nil {
+			return fmt.Errorf("broker requires agent configuration")
+		}
+		if err := p.Broker.Validate(*p); err != nil {
 			return err
 		}
 	}

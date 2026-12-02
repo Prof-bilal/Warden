@@ -169,7 +169,10 @@ func Prepare(p policy.Policy) (s *Session, err error) {
 	if err = os.Mkdir(noticeDir, 0700); err != nil {
 		return nil, err
 	}
-	notice := "# Warden sanitized workspace\n\nDeclared secret fields contain Warden placeholders. The original values exist outside this workspace. Keep every placeholder at its original field, exactly once. Protected values cannot be edited. Host changes require human review after exit. Git history is excluded.\n\nSee manifest.json for protected file selectors and environment names. For an approved API operation use: /.warden/proxy-bridge agent exec --profile NAME.\n"
+	if err = os.Mkdir(filepath.Join(noticeDir, "outside"), 0700); err != nil {
+		return nil, err
+	}
+	notice := "# Warden sanitized workspace\n\nDeclared secret fields contain Warden placeholders. The original values exist outside this workspace. Keep every placeholder at its original field, exactly once. Protected values cannot be edited. Host changes require human review after exit. Git history is excluded.\n\nSee manifest.json for protected file selectors and environment names. Use `$WARDEN_EXEC_BIN agent exec --recipe NAME` (or `--profile NAME` for legacy profiles, or `--read-file PATH` for outside files).\n"
 	if err = os.WriteFile(filepath.Join(noticeDir, "NOTICE.md"), []byte(notice), 0400); err != nil {
 		return nil, err
 	}
@@ -189,7 +192,7 @@ func Prepare(p policy.Policy) (s *Session, err error) {
 		if f := s.files[name]; f != nil {
 			original = f.sanitized
 		}
-		content := append(append([]byte{}, original...), []byte("\n\n## Warden protected workspace\n\nDeclared credential values exist in the original project and are hidden from you here. Read `.warden/NOTICE.md` and `.warden/manifest.json`. Preserve every placeholder exactly. Edit surrounding code normally. Host changes require review. Approved API operations use `/.warden/proxy-bridge agent exec --profile NAME`.\n")...)
+		content := append(append([]byte{}, original...), []byte("\n\n## Warden protected workspace\n\nDeclared credential values exist in the original project and are hidden from you here. Read `.warden/NOTICE.md` and `.warden/manifest.json`. Preserve every placeholder exactly. Edit surrounding code normally. Host changes require review. Approved API, publish, and outside-file operations use `$WARDEN_EXEC_BIN agent exec --recipe NAME` (`--tarball FILE` for npm publish, `--read-file PATH` for outside files, or `--profile NAME` for legacy profiles).\n")...)
 		if _, exists := s.files[name]; exists {
 			if err = os.Chmod(filepath.Join(dir, name), 0600); err != nil {
 				return nil, fmt.Errorf("cannot prepare agent instructions")
@@ -221,16 +224,45 @@ func Prepare(p policy.Policy) (s *Session, err error) {
 	for _, profile := range p.Agent.SecretExec.Profiles {
 		remove[profile.Env] = true
 	}
+	if p.Broker != nil {
+		for _, recipe := range p.Broker.Recipes {
+			if recipe.BearerEnv != "" {
+				remove[recipe.BearerEnv] = true
+			}
+		}
+	}
 	projected.Env.Allow = nil
 	for _, name := range p.Env.Allow {
 		if !remove[name] {
 			projected.Env.Allow = append(projected.Env.Allow, name)
 		}
 	}
-	projected.Env.Allow = append(projected.Env.Allow, "WARDEN_AGENT_NOTICE", "WARDEN_AGENT_SOCKET")
+	projected.Env.Allow = append(projected.Env.Allow, "WARDEN_AGENT_NOTICE", "WARDEN_AGENT_SOCKET", "WARDEN_EXEC_BIN")
 	s.Policy = projected
 	s.Policy.AgentCwd = dir
 	return s, nil
+}
+
+// RedactedSecrets returns all non-empty protected secret field values captured
+// from redacted workspace files for output scrubbing.
+func (s *Session) RedactedSecrets() []string {
+	if s == nil {
+		return nil
+	}
+	keys := make([]string, 0, len(s.files))
+	for k := range s.files {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var out []string
+	for _, k := range keys {
+		for _, field := range s.files[k].fields {
+			if field.value != "" {
+				out = append(out, field.value)
+			}
+		}
+	}
+	return out
 }
 
 func (s *Session) Close() {

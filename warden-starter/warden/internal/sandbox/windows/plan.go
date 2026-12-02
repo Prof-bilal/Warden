@@ -331,6 +331,11 @@ func deriveFilesystemGrants(exe string, p policy.Policy) ([]pathGrant, error) {
 	if err := add(parentDirWin(exe), accessRead|accessExec); err != nil {
 		return nil, err
 	}
+	if p.ExecBin != "" {
+		if err := add(p.ExecBin, accessRead|accessExec); err != nil {
+			return nil, err
+		}
+	}
 	for _, path := range p.ReadOnlyPaths {
 		if path == "" || !isAbsWin(path) {
 			return nil, fmt.Errorf("filesystem: read-only path must be absolute")

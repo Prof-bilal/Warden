@@ -147,3 +147,16 @@ func TestLastLines(t *testing.T) {
 		t.Errorf("lastLines = %q, want %q", got, want)
 	}
 }
+
+func TestConsoleCommandRegistered(t *testing.T) {
+	found := false
+	for _, c := range allCommands {
+		if c == "console" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("console missing from allCommands")
+	}
+}

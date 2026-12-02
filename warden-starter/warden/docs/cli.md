@@ -24,6 +24,7 @@ Every subcommand, flag, and exit behavior below matches the CLI source
 | Command | What it does |
 |---|---|
 | `agent` | Edit a sanitized workspace with protected secret fields |
+| `console` | Attach to an active agent broker approval console |
 | `init` | Create a policy from a trace |
 | `run` | Run an MCP server in the sandbox |
 | `trace` | Record access attempts for policy generation (unsandboxed) |
@@ -405,6 +406,33 @@ Supported configs: Claude-style `mcpServers` JSON (Claude Desktop/Code,
 Cursor, VS Code `servers`, Docker MCP Gateway clients) and gateway YAML
 registries (`upstreams:` à la jonfairbanks/mcp-gateway, `backends:` à la
 MikkoParkkola/mcp-gateway).
+
+## `warden agent` & `warden console`
+
+Launch a sandboxed agent in a sanitized projection with an optional host broker:
+
+```bash
+warden agent --policy <file> [--backend auto|linux|seatbelt|windows] [--wait-for-console <dur>] -- <command...>
+```
+
+Inside the sandbox, `$WARDEN_EXEC_BIN agent exec` invokes approved host operations:
+
+```bash
+$WARDEN_EXEC_BIN agent exec --profile <name>
+$WARDEN_EXEC_BIN agent exec --recipe <name> [--tarball <pkg>.tgz]
+$WARDEN_EXEC_BIN agent exec --read-file <alias-or-abs-path>
+```
+
+Attach a separate terminal to answer `ask` and `EOTP` prompts:
+
+```bash
+warden console [--session <id>]
+```
+
+Enter `<id> y` (allow once), `<id> s` (session grant, excluding `npm_publish`),
+`<id> n [reason]` (deny), or `<id> otp <code>` (2FA challenge). On Windows,
+both `warden agent` (with `broker:`) and `warden console` require an elevated
+Administrator terminal for WFP loopback filtering.
 
 ## Exit codes
 

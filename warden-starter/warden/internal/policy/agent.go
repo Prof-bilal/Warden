@@ -90,21 +90,19 @@ func (a Agent) validate(p Policy) error {
 		}
 	}
 	for _, name := range a.Redaction.Env {
-		if name == "" || strings.ContainsAny(name, "=\x00\r\n \t") {
+		if !validEnvName(name) {
 			return fmt.Errorf("invalid agent redaction environment name")
 		}
 	}
 	for name, profile := range a.SecretExec.Profiles {
-		for _, ch := range name {
-			if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '-' || ch == '_') {
-				return fmt.Errorf("secret profile names use letters, numbers, - or _")
-			}
+		if !validIdentifier(name) {
+			return fmt.Errorf("secret profile names use letters, numbers, - or _")
 		}
-		u, err := url.Parse(profile.URL)
-		if name == "" || err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || (u.Port() != "" && u.Port() != "443") {
-			return fmt.Errorf("secret profile requires a fixed HTTPS URL without userinfo, query, fragment, or custom port")
+		u, err := validateSecretProfileURL(profile.URL)
+		if err != nil {
+			return fmt.Errorf("secret profile %w", err)
 		}
-		if profile.Env == "" || strings.ContainsAny(profile.Env, "=\x00\r\n \t") {
+		if !validEnvName(profile.Env) {
 			return fmt.Errorf("invalid secret profile environment name")
 		}
 		allowed := false
@@ -118,4 +116,28 @@ func (a Agent) validate(p Policy) error {
 		}
 	}
 	return nil
+}
+
+func validIdentifier(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, ch := range name {
+		if !(ch >= 'a' && ch <= 'z' || ch >= 'A' && ch <= 'Z' || ch >= '0' && ch <= '9' || ch == '-' || ch == '_') {
+			return false
+		}
+	}
+	return true
+}
+
+func validEnvName(name string) bool {
+	return name != "" && !strings.ContainsAny(name, "=\x00\r\n \t")
+}
+
+func validateSecretProfileURL(rawURL string) (*url.URL, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil || u.Fragment != "" || u.RawQuery != "" || (u.Port() != "" && u.Port() != "443") {
+		return nil, fmt.Errorf("requires a fixed HTTPS URL without userinfo, query, fragment, or custom port")
+	}
+	return u, nil
 }

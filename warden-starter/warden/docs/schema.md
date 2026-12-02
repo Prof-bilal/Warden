@@ -163,7 +163,56 @@ limits:
 > **Enforced**Linux (bwrap) backend. macOS and Docker backends do not
 > currently enforce these limits; the values are parsed for schema
 > compatibility but silently ignored. No CPU throttling is available on any
-> platform.
+> platform. For interactive `warden agent` sessions with `broker:` `ask` rules,
+> set `limits.timeout_s: 0` so approval waits do not hit a wall-clock timeout.
+
+## `broker` (with `agent`)
+
+```yaml
+broker:
+  approval_timeout_s: 120
+  deny:
+    - "*.secret"
+  recipes:
+    github_me:
+      kind: http_get
+      risk: allow
+      url: https://api.github.com/user
+      header: Authorization
+      bearer_env: GITHUB_TOKEN
+      network_allow: [api.github.com]
+      timeout_s: 60
+    publish_pkg:
+      kind: npm_publish
+      risk: ask
+      bearer_env: NPM_TOKEN
+      network_allow: [https://registry.npmjs.org]
+      timeout_s: 60
+  outside_files:
+    allow:
+      app_log: /var/log/app.log
+    ask_arbitrary: false
+    max_bytes: 8388608
+    max_session_bytes: 67108864
+    max_session_files: 32
+```
+
+| Sub-field | Type | Default | Description |
+|---|---|---|---|
+| `approval_timeout_s` | `int` | `120` | Seconds before an attached `warden console` prompt expires. |
+| `deny` | `[]string` | `[]` | Recipe names, path prefixes, or globs evaluated before `allow`/`ask`. |
+| `recipes.<name>.kind` | `string` | Required | `http_get` or `npm_publish`. |
+| `recipes.<name>.risk` | `string` | Required | `allow`, `ask`, or `deny` (`npm_publish` rejects `allow`). |
+| `recipes.<name>.url` | `string` | — | Fixed HTTPS URL for `http_get` (no query/fragment/userinfo). |
+| `recipes.<name>.header` | `string` | `Authorization` | HTTP header receiving `Bearer <token>` (`Authorization`) or raw token (`http_get` only). |
+| `recipes.<name>.bearer_env` | `string` | Required | Host environment variable name holding the secret token. |
+| `recipes.<name>.network_allow` | `[]string` | `["https://registry.npmjs.org"]` (`npm_publish`) | Allowed hostnames (`http_get`) or HTTPS registry URLs (`npm_publish`). |
+| `recipes.<name>.timeout_s` | `int` | `60` | Per-execution timeout in seconds. |
+| `outside_files.allow` | `map[string]string` | `{}` | Pre-approved `alias: host_path` entries (Tier-1 `allow`). |
+| `outside_files.ask_arbitrary` | `bool` | `false` | Prompt `warden console` for unaliased absolute paths outside protected stores. |
+| `outside_files.max_bytes` | `int64` | `8388608` | Per-file snapshot limit in bytes. |
+| `outside_files.max_session_bytes` | `int64` | `67108864` | Total `.warden/outside/` snapshot byte limit per session. |
+| `outside_files.max_session_files` | `int` | `32` | Maximum `.warden/outside/` snapshot files per session. |
 
 ## Cross-reference
 

@@ -29,7 +29,10 @@ import (
 //   - Job Object limits and process-tree cleanup are unchanged.
 const unprivilegedEnv = "WARDEN_WINDOWS_UNPRIVILEGED"
 
-var errUnprivilegedNetwork = errors.New("network.allow needs WFP egress filtering, which requires an administrator terminal; remove network.allow to run with all network blocked")
+var (
+	errUnprivilegedNetwork = errors.New("network.allow needs WFP egress filtering, which requires an administrator terminal; remove network.allow to run with all network blocked")
+	errUnprivilegedBroker  = errors.New("broker and agent socket require WFP loopback filtering, which requires an administrator terminal")
+)
 
 // unprivilegedOptIn reports whether the user explicitly chose unprivileged mode.
 func unprivilegedOptIn() bool {
@@ -40,6 +43,9 @@ func unprivilegedOptIn() bool {
 func checkUnprivilegedPolicy(p policy.Policy) error {
 	if len(p.Network.Allow) > 0 {
 		return failClose("unprivileged Windows sandbox", errUnprivilegedNetwork)
+	}
+	if p.AgentSocket != "" || p.Broker != nil {
+		return failClose("unprivileged Windows sandbox", errUnprivilegedBroker)
 	}
 	return nil
 }

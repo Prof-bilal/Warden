@@ -27,6 +27,9 @@ type Event struct {
 	PID       int       `json:"pid,omitempty"`
 	Hash      string    `json:"hash,omitempty"`
 	Kind      string    `json:"kind,omitempty"`
+	SessionID string    `json:"session_id,omitempty"`
+	RequestID string    `json:"request_id,omitempty"`
+	RiskTier  string    `json:"risk_tier,omitempty"`
 }
 
 // Logger serializes Events to a JSON Lines stream.  It is safe to share

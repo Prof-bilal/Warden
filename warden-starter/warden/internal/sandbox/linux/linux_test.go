@@ -216,3 +216,24 @@ func TestIsUnder(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildBwrapArgsOutsideReadOnly(t *testing.T) {
+	dir := t.TempDir()
+	wardenDir := filepath.Join(dir, ".warden")
+	outsideDir := filepath.Join(wardenDir, "outside")
+	if err := os.MkdirAll(outsideDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := policy.Policy{
+		Filesystem:    policy.Filesystem{Write: []string{dir}},
+		ReadOnlyPaths: []string{wardenDir},
+	}
+	args, err := BuildBwrapArgs([]string{"/usr/bin/true"}, p)
+	if err != nil {
+		t.Fatalf("BuildBwrapArgs: %v", err)
+	}
+	joined := strings.Join(args, " ")
+	if !strings.Contains(joined, "--ro-bind "+wardenDir+" "+wardenDir) {
+		t.Fatalf("expected --ro-bind for .warden dir in %q", joined)
+	}
+}

@@ -64,6 +64,7 @@ func TestExplainDeniedEvents(t *testing.T) {
 	err := explainDeniedEvents(&out, []audit.Event{
 		{Type: "network", Resource: "docs.example.org:443", Reason: "blocked by policy"},
 		{Type: "network", Resource: "login.example.org:443"},
+		{Type: "broker", Resource: "npm_pub", SessionID: "s1", RequestID: "4", Reason: "denied by operator"},
 		{Type: "network", Resource: "ignored.example.org", Allowed: true},
 	})
 	if err != nil {
@@ -71,7 +72,8 @@ func TestExplainDeniedEvents(t *testing.T) {
 	}
 	output := out.String()
 	if strings.Count(output, "warden grant host") != 1 || !strings.Contains(output, "blocked by policy") ||
-		!strings.Contains(output, "Review network.allow directly") || strings.Contains(output, "ignored.example.org") {
+		!strings.Contains(output, "Review network.allow directly") || strings.Contains(output, "ignored.example.org") ||
+		!strings.Contains(output, `session="s1" request="4"`) {
 		t.Fatalf("unexpected explanation: %s", output)
 	}
 }
