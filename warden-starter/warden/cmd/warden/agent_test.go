@@ -47,7 +47,11 @@ func TestCmdAgentExecFlagsAndExitCodes(t *testing.T) {
 func TestCmdAgentExecWithLiveBroker(t *testing.T) {
 	t.Setenv("API_TOK", "secret-val-12345")
 	sessionDir := t.TempDir()
-	stateDir, err := os.MkdirTemp("", "wb-cli-")
+	base := ""
+	if runtime.GOOS == "darwin" {
+		base = "/tmp"
+	}
+	stateDir, err := os.MkdirTemp(base, "wb-cli-")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +114,10 @@ func TestAgentPlatformHelpersAndRedactionCollection(t *testing.T) {
 	if !sameAgentPath("/tmp/a/../b", "/tmp/b") {
 		t.Fatal("sameAgentPath failed on equivalent clean paths")
 	}
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	_ = os.WriteFile(filepath.Join(root, ".env"), []byte("API=topsecret\n"), 0o600)
 	t.Setenv("ENV_SECRET", "envsecretvalue")
 	p := policy.Policy{

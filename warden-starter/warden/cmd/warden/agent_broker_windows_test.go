@@ -64,19 +64,28 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 
 	// Offline unprivileged run: no broker or network allowlist, so AppContainer
 	// runs without WFP/Admin while enforcing denyWrite on .warden/NOTICE.md.
-	cmd := []string{
+	tamperCmd := []string{
 		`C:\Windows\System32\cmd.exe`, "/c",
-		`findstr /C:"__WARDEN_REDACTED_" .env >nul && (` +
-			`cmd /c "echo tamper>> .warden\NOTICE.md" 2>nul && exit /b 9 || ` +
-			`(findstr /V "PUBLIC_KEY=" .env > .env.tmp && echo PUBLIC_KEY=updated>> .env.tmp && move /Y .env.tmp .env >nul)` +
-			`)`,
+		`echo tamper>> .warden\NOTICE.md`,
 	}
-	code, err := windowsbackend.Run(cmd, session.Policy)
+	tamperCode, err := windowsbackend.Run(tamperCmd, session.Policy)
 	if err != nil {
-		t.Fatalf("windowsbackend.Run: %v", err)
+		t.Fatalf("windowsbackend.Run (tamper check): %v", err)
+	}
+	if tamperCode == 0 {
+		t.Fatal("expected denyWrite ACL on .warden\\NOTICE.md to block write")
+	}
+
+	editCmd := []string{
+		`C:\Windows\System32\cmd.exe`, "/c",
+		`findstr /C:"__WARDEN_REDACTED_" .env >nul && findstr /V "PUBLIC_KEY=" .env > .env.tmp && echo PUBLIC_KEY=updated>> .env.tmp && move /Y .env.tmp .env >nul`,
+	}
+	code, err := windowsbackend.Run(editCmd, session.Policy)
+	if err != nil {
+		t.Fatalf("windowsbackend.Run (edit .env): %v", err)
 	}
 	if code != 0 {
-		t.Fatalf("sandboxed cmd exited %d", code)
+		t.Fatalf("sandboxed edit cmd exited %d", code)
 	}
 
 	changes, err := session.Changes()

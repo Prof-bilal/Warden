@@ -20,6 +20,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -30,7 +31,11 @@ import (
 
 func shortStateDir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.MkdirTemp("", "wb-")
+	base := ""
+	if runtime.GOOS == "darwin" {
+		base = "/tmp"
+	}
+	dir, err := os.MkdirTemp(base, "wb-")
 	if err != nil {
 		t.Fatal(err)
 	}

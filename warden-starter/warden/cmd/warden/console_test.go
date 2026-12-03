@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -55,7 +56,11 @@ func TestSanitizeTerminalText(t *testing.T) {
 }
 
 func TestDiscoverConsoleSessionsPrunesStaleAndAttachesLive(t *testing.T) {
-	stateDir, err := os.MkdirTemp("", "wb-con-")
+	base := ""
+	if runtime.GOOS == "darwin" {
+		base = "/tmp"
+	}
+	stateDir, err := os.MkdirTemp(base, "wb-con-")
 	if err != nil {
 		t.Fatal(err)
 	}
