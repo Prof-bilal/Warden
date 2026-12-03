@@ -78,7 +78,7 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 
 	editCmd := []string{
 		`C:\Windows\System32\cmd.exe`, "/c",
-		`echo STEP1 && findstr /C:"__WARDEN_REDACTED_" .env >nul && echo STEP2 && findstr /V "PUBLIC_KEY=" .env > .env.tmp && echo STEP3 && echo PUBLIC_KEY=updated>> .env.tmp && echo STEP4 && type .env.tmp > .env`,
+		`echo STEP1 && findstr /C:"__WARDEN_REDACTED_" .env && echo STEP2 && findstr /V "PUBLIC_KEY=" .env > .env.tmp && echo STEP3 && echo PUBLIC_KEY=updated>> .env.tmp && echo STEP4 && type .env.tmp > .env`,
 	}
 	code, err := windowsbackend.Run(editCmd, session.Policy)
 	if err != nil {
