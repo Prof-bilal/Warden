@@ -23,6 +23,7 @@ nav:
   - Protect a tool:
     - Files and policies: examples.md
     - AI agent workspace: agent-workspace.md
+    - Autopilot preview: autopilot.md
     - MCP gateway: mcp-gateway.md
     - Client proxy: client-proxy.md
   - Platforms and security:
@@ -30,6 +31,7 @@ nav:
     - Security review: security.md
     - Test evidence: proof.md
     - Architecture: architecture.md
+    - Architectural principles: architectural-principles.md
     - Linux local testing: platforms/linux-local-setup.md
     - Windows testing: platforms/windows-testing.md
   - Evidence and operations:
@@ -43,6 +45,7 @@ nav:
     - Example policies: examples.md
   - Project and contribution:
     - Contributing: contributing.md
+    - Isolation backend contract: isolation-backend-contract.md
     - Testing Guide: testing.md
     - Testing Platforms: testing-platforms.md
     - Code Style: codestyle.md
