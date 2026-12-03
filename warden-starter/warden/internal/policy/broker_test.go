@@ -3,6 +3,7 @@ package policy
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -214,11 +215,11 @@ func TestBrokerDenyMatchesAndProtectedHostPaths(t *testing.T) {
 		"~/.netrc",
 		"~/.config/gh/hosts.yml",
 		filepath.Join(home, ".ssh", "id_rsa"),
-		"/etc/shadow",
-		"/etc/sudoers",
-		"/proc/123/environ",
 		filepath.Join(stateDir, "sessions", "abc.json"),
 		policyFile,
+	}
+	if runtime.GOOS != "windows" {
+		protected = append(protected, "/etc/shadow", "/etc/sudoers", "/proc/123/environ")
 	}
 	for _, p := range protected {
 		if !IsProtectedHostPath(p, []string{stateDir, policyFile}) {
@@ -271,26 +272,27 @@ func TestBrokerResolvePathsKeepsDenyGlobsAndExpandsPaths(t *testing.T) {
 }
 
 func TestBrokerAndSecretExecCoexistence(t *testing.T) {
-	data := []byte(`version: 2
-filesystem:
-  write: [/tmp/proj]
-network:
-  allow: [api.github.com]
-agent:
-  workspace: /tmp/proj
-  secret_exec:
-    profiles:
-      gh:
-        url: https://api.github.com/user
-        env: GH_TOKEN
-broker:
-  recipes:
-    npm_pub:
-      kind: npm_publish
-      risk: ask
-      bearer_env: NPM_TOKEN
-`)
-	p, err := Parse("/tmp/policy.yaml", data)
+	dir := t.TempDir()
+	proj := filepath.Join(dir, "proj")
+	data := []byte("version: 2\n" +
+		"filesystem:\n" +
+		"  write: [" + proj + "]\n" +
+		"network:\n" +
+		"  allow: [api.github.com]\n" +
+		"agent:\n" +
+		"  workspace: " + proj + "\n" +
+		"  secret_exec:\n" +
+		"    profiles:\n" +
+		"      gh:\n" +
+		"        url: https://api.github.com/user\n" +
+		"        env: GH_TOKEN\n" +
+		"broker:\n" +
+		"  recipes:\n" +
+		"    npm_pub:\n" +
+		"      kind: npm_publish\n" +
+		"      risk: ask\n" +
+		"      bearer_env: NPM_TOKEN\n")
+	p, err := Parse(filepath.Join(dir, "policy.yaml"), data)
 	if err != nil {
 		t.Fatalf("expected SecretExec and Broker coexistence to parse/validate, got: %v", err)
 	}

@@ -43,6 +43,20 @@ func shortStateDir(t *testing.T) string {
 	return dir
 }
 
+type operatorTokenRoundTripper struct {
+	base  http.RoundTripper
+	token string
+}
+
+func (rt operatorTokenRoundTripper) RoundTrip(r *http.Request) (*http.Response, error) {
+	if rt.token != "" {
+		req := r.Clone(r.Context())
+		req.Header.Set("X-Warden-Operator-Token", rt.token)
+		return rt.base.RoundTrip(req)
+	}
+	return rt.base.RoundTrip(r)
+}
+
 func attachTestConsole(t *testing.T, stateDir string) (*http.Client, string, <-chan OperatorFrame) {
 	t.Helper()
 	sessionsDir := filepath.Join(stateDir, "sessions")
@@ -69,14 +83,20 @@ func attachTestConsole(t *testing.T, stateDir string) (*http.Client, string, <-c
 		t.Fatal("missing session metadata")
 	}
 
+	network := "unix"
+	addr := sockPath
+	if meta.Port > 0 {
+		network = "tcp"
+		addr = fmt.Sprintf("127.0.0.1:%d", meta.Port)
+	}
 	transport := &http.Transport{
 		Proxy: nil,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", sockPath)
+			return (&net.Dialer{}).DialContext(ctx, network, addr)
 		},
 	}
 	t.Cleanup(transport.CloseIdleConnections)
-	client := &http.Client{Transport: transport}
+	client := &http.Client{Transport: operatorTokenRoundTripper{base: transport, token: meta.OperatorToken}}
 
 	req, err := http.NewRequest(http.MethodGet, "http://operator/operator/v1/stream", nil)
 	if err != nil {
@@ -830,16 +850,18 @@ func TestExecuteValidationWaitTimeoutDenyAndStreamEOF(t *testing.T) {
 	stateDir := shortStateDir(t)
 	var logs bytes.Buffer
 
-	// Test sun_path > 104 failure.
-	longState := filepath.Join(stateDir, strings.Repeat("a", 95))
-	if _, err := Start(Config{
-		Broker:     &policy.Broker{},
-		SessionDir: sessionDir,
-		Workspace:  sessionDir,
-		StateDir:   longState,
-		Logger:     audit.New(&logs),
-	}); err == nil {
-		t.Fatal("expected sun_path > 104 error")
+	// Test sun_path > 104 failure (Unix domain sockets only).
+	if runtime.GOOS != "windows" {
+		longState := filepath.Join(stateDir, strings.Repeat("a", 95))
+		if _, err := Start(Config{
+			Broker:     &policy.Broker{},
+			SessionDir: sessionDir,
+			Workspace:  sessionDir,
+			StateDir:   longState,
+			Logger:     audit.New(&logs),
+		}); err == nil {
+			t.Fatal("expected sun_path > 104 error")
+		}
 	}
 
 	// Test unset recipe BearerEnv startup failure.

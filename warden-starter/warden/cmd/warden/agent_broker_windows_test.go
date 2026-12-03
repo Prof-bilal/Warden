@@ -122,10 +122,21 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 	}
 }
 
+func runChildExec(wardenBin string, args ...string) ([]byte, error) {
+	cmd := exec.Command(wardenBin, args...)
+	// AppContainer denies opening NUL for nil Stdin; provide an empty pipe instead.
+	cmd.Stdin = strings.NewReader("")
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	return buf.Bytes(), err
+}
+
 func TestAgentBrokerWindowsE2E(t *testing.T) {
 	if os.Getenv("WARDEN_WIN_BROKER_CHILD") == "1" {
 		wardenBin := os.Getenv("WARDEN_WIN_WARDEN_BIN")
-		pubOut, err := exec.Command(wardenBin, "agent", "exec", "--recipe", "npm_pub", "--tarball", "demo.tgz").CombinedOutput()
+		pubOut, err := runChildExec(wardenBin, "agent", "exec", "--recipe", "npm_pub", "--tarball", "demo.tgz")
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "child npm_pub exec: %v\n%s\n", err, pubOut)
 			os.Exit(2)
@@ -134,7 +145,7 @@ func TestAgentBrokerWindowsE2E(t *testing.T) {
 			fmt.Fprintf(os.Stderr, "child write pubOut: %v\n", err)
 			os.Exit(3)
 		}
-		snapOut, err := exec.Command(wardenBin, "agent", "exec", "--read-file", os.Getenv("WARDEN_WIN_OUTSIDE_FILE")).CombinedOutput()
+		snapOut, err := runChildExec(wardenBin, "agent", "exec", "--read-file", os.Getenv("WARDEN_WIN_OUTSIDE_FILE"))
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "child read-file exec: %v\n%s\n", err, snapOut)
 			os.Exit(4)
