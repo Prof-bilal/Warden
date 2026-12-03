@@ -93,8 +93,9 @@ func TestCmdAgentExecWithLiveBroker(t *testing.T) {
 	if code, err := cmdAgentExec([]string{"--read-file", "app"}, &out, &errBuf); code != 0 || err != nil {
 		t.Fatalf("exec --read-file app = (%d, %v)", code, err)
 	}
-	if !strings.Contains(out.String(), ".warden/outside/") {
-		t.Fatalf("expected outside snapshot path on stdout, got %q", out.String())
+	wantOutside := filepath.Join(".warden", "outside") + string(filepath.Separator)
+	if !strings.Contains(out.String(), wantOutside) {
+		t.Fatalf("expected outside snapshot path (%q) on stdout, got %q", wantOutside, out.String())
 	}
 
 	// Detached ask returns 1 with console hint.

@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -122,6 +123,29 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 }
 
 func TestAgentBrokerWindowsE2E(t *testing.T) {
+	if os.Getenv("WARDEN_WIN_BROKER_CHILD") == "1" {
+		wardenBin := os.Getenv("WARDEN_WIN_WARDEN_BIN")
+		pubOut, err := exec.Command(wardenBin, "agent", "exec", "--recipe", "npm_pub", "--tarball", "demo.tgz").CombinedOutput()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "child npm_pub exec: %v\n%s\n", err, pubOut)
+			os.Exit(2)
+		}
+		if err := os.WriteFile(os.Getenv("WARDEN_WIN_PUB_OUT"), pubOut, 0o600); err != nil {
+			fmt.Fprintf(os.Stderr, "child write pubOut: %v\n", err)
+			os.Exit(3)
+		}
+		snapOut, err := exec.Command(wardenBin, "agent", "exec", "--read-file", os.Getenv("WARDEN_WIN_OUTSIDE_FILE")).CombinedOutput()
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "child read-file exec: %v\n%s\n", err, snapOut)
+			os.Exit(4)
+		}
+		if err := os.WriteFile(os.Getenv("WARDEN_WIN_SNAP_PATH"), snapOut, 0o600); err != nil {
+			fmt.Fprintf(os.Stderr, "child write snapOut: %v\n", err)
+			os.Exit(5)
+		}
+		os.Exit(0)
+	}
+
 	if err := windowsbackend.WFPSupported(); err != nil {
 		if os.Getenv("WARDEN_REQUIRE_AGENT_E2E") == "1" {
 			t.Fatalf("WFP is required for TestAgentBrokerWindowsE2E: %v", err)
@@ -167,6 +191,13 @@ echo published-ok npm_win_e2e_secret
 	p := policy.Policy{
 		Version:    2,
 		Filesystem: policy.Filesystem{Write: []string{root}},
+		Env: policy.Env{Allow: []string{
+			"WARDEN_WIN_BROKER_CHILD",
+			"WARDEN_WIN_WARDEN_BIN",
+			"WARDEN_WIN_OUTSIDE_FILE",
+			"WARDEN_WIN_PUB_OUT",
+			"WARDEN_WIN_SNAP_PATH",
+		}},
 		Agent: &policy.Agent{
 			Workspace: root,
 		},
@@ -288,16 +319,26 @@ echo published-ok npm_win_e2e_secret
 	// Run warden.exe agent exec inside AppContainer with WFP loopback port allowlist.
 	pubOutFile := filepath.Join(session.Dir, "pub.out")
 	snapPathFile := filepath.Join(session.Dir, "snap.path")
-	script := fmt.Sprintf(
-		`"%s" agent exec --recipe npm_pub --tarball demo.tgz > "%s" && "%s" agent exec --read-file "%s" > "%s"`,
-		wardenBin, pubOutFile, wardenBin, outsideFile, snapPathFile,
-	)
-	code, err := windowsbackend.Run([]string{`C:\Windows\System32\cmd.exe`, "/c", script}, session.Policy)
+	t.Setenv("WARDEN_WIN_BROKER_CHILD", "1")
+	t.Setenv("WARDEN_WIN_WARDEN_BIN", wardenBin)
+	t.Setenv("WARDEN_WIN_OUTSIDE_FILE", outsideFile)
+	t.Setenv("WARDEN_WIN_PUB_OUT", pubOutFile)
+	t.Setenv("WARDEN_WIN_SNAP_PATH", snapPathFile)
+
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	code, err := windowsbackend.Run([]string{exe, "-test.run=^TestAgentBrokerWindowsE2E$"}, session.Policy)
 	if err != nil {
 		t.Fatalf("windowsbackend.Run: %v", err)
 	}
 	if code != 0 {
-		t.Fatalf("sandboxed cmd exited %d", code)
+		t.Fatalf("sandboxed child exited %d", code)
 	}
 
 	pubOut, err := os.ReadFile(pubOutFile)
