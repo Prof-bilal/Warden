@@ -46,7 +46,6 @@ func TestCmdAgentExecFlagsAndExitCodes(t *testing.T) {
 
 func TestCmdAgentExecWithLiveBroker(t *testing.T) {
 	t.Setenv("API_TOK", "secret-val-12345")
-	sessionDir := t.TempDir()
 	base := ""
 	if runtime.GOOS == "darwin" {
 		base = "/tmp"
@@ -56,6 +55,7 @@ func TestCmdAgentExecWithLiveBroker(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer os.RemoveAll(stateDir)
+	sessionDir := stateDir
 	hostFile := filepath.Join(t.TempDir(), "app.log")
 	_ = os.WriteFile(hostFile, []byte("log-line\n"), 0o600)
 
