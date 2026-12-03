@@ -67,7 +67,7 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 	cmd := []string{
 		`C:\Windows\System32\cmd.exe`, "/c",
 		`findstr /C:"__WARDEN_REDACTED_" .env >nul && (` +
-			`(echo tamper>> .warden\NOTICE.md) 2>nul && exit /b 9 || ` +
+			`cmd /c "echo tamper>> .warden\NOTICE.md" 2>nul && exit /b 9 || ` +
 			`(findstr /V "PUBLIC_KEY=" .env > .env.tmp && echo PUBLIC_KEY=updated>> .env.tmp && move /Y .env.tmp .env >nul)` +
 			`)`,
 	}
