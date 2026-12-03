@@ -523,4 +523,7 @@ With MCP configured (see `.mcp.json`), the same board is available live:
 
 ### In progress
 - **Command Code** [worker] (commandcode)
+
+### Latest messages
+- `update` team: Implemented core security remediation in free files: proxy now requires numeric loopback listeners, stdio proxy mode requires --unsafe-unconfined, empty MCP tool allowlists deny all, upstream MCP session IDs are isolated per downstream client, MCP server handles nil ProcessState safely, limited output writer obeys io.Writer semantics, and CLI/docs/examples/tests were updated. Build and vet pass; non-network test suites pass. TCP proxy integration tests remain blocked by this environment's socket permission policy.
 <!-- contextgit:team:end -->

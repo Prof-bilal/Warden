@@ -1,191 +1,102 @@
 # Warden Sandbox Architecture
 
-This document summarises how Warden works. For the full design including
-non-goals and rationale, see the [full design doc](design.md).
+How a request gets from an MCP client to a sandboxed server. For goals and
+trade-offs, see the [design document](design.md).
 
-## Component overview
+## Request path
 
+```text
+MCP client ──stdio──▶ warden CLI ──▶ policy engine ──▶ sandbox backend
+                                                          │
+                                          spawns the MCP server process
+                                                          │
+                              network calls ──▶ loopback bridge ──▶ egress proxy
+                                                          │
+                                               audit log (JSONL)
 ```
-MCP Client (Claude / IDE / agent)
-        │
-        │  stdio
-        ▼
-┌───────────────────────────────────────────────────────┐
-│                    warden CLI                         │
-│  run  ·  trace  ·  init  ·  logs                      │
-└───────────┬───────────────────────────────┬───────────┘
-            │                               │
-            ▼                               ▼
-   ┌─────────────────┐           ┌───────────────────┐
-   │  Policy Engine   │           │  Egress Proxy      │
-   │  (parse, validate│           │  (hostname allow-  │
-   │   resolve paths) │           │   list, DNS block) │
-   └────────┬────────┘           └─────────┬─────────┘
-            │                              │
-            ▼                              │
-   ┌─────────────────┐                     │
-   │ Sandbox Backend  │◄────────────────────┘
-   │ (bwrap /        │   Unix socket /
-   │  Seatbelt /     │   loopback TCP
-   │  Docker /       │
-   │  AppContainer)  │
-   └────────┬────────┘
-            │
-            ▼
-   ┌─────────────────┐
-   │ MCP Server       │  (sandboxed process)
-   │ process          │
-   └─────────────────┘
-            │
-            ▼
-   ┌─────────────────┐
-   │ Audit Logger     │  (JSONL: ~/.local/state/warden/audit.jsonl)
-   └─────────────────┘
-```
+
+The client sees ordinary stdio. Warden sits in the middle, loads the policy, and
+hands the backend the mounts, network rules, and environment it needs.
 
 ## Backend selection
 
-`warden run` auto-selects the best available backend based on the host OS:
+`warden run` prefers a native backend, falls back to Docker where supported, and
+fails closed otherwise:
 
-| OS | Preferred backend | Fallback |
+| OS | Preferred | Fallback |
 |---|---|---|
 | Linux | bubblewrap (`bwrap`) | Docker |
-| macOS | `sandbox-exec` (Seatbelt) | Docker |
+| macOS | Seatbelt (`sandbox-exec`) | Docker |
 | Windows | AppContainer + WFP + ETW | Fail closed |
 | Other | Docker | Fail closed |
 
-Force a specific backend with `--backend linux|seatbelt|docker|windows`.
-Docker is **never** preferred over a working native backend.
+Force one with `--backend linux|seatbelt|docker|windows`. Docker is never
+preferred over a working native backend.
 
-## How each backend works
+## What each backend does
 
-### Linuxbubblewrap (`bwrap`)
+**Linux (bwrap)** — isolates user, IPC, PID, and network namespaces; bind-mounts
+`/usr` and `/lib64` read-only (both, even on merged-`/usr` systems), mounts
+`/dev`, `/proc`, and a fresh tmpfs `/tmp`. Policy reads are `--ro-bind`, writes
+are `--bind`. The proxy bridge runs on loopback and reaches the host proxy over a
+bind-mounted Unix socket. `strace -f -e trace=%file,%network` records syscalls
+outside the sandbox.
 
-Warden invokes `bwrap` with a carefully constructed argument list:
+**macOS (Seatbelt)** — a generated profile denies filesystem and network by
+default, then grants policy paths and loopback TCP to the proxy bridge. File
+denials surface as `EPERM`; structured network events come from the egress
+proxy.
 
-- **Namespaces:** `--unshare-user --unshare-ipc --unshare-pid --unshare-net`
-  gives the process isolated user, IPC, PID, and network namespaces. The
-  process runs as UID/GID 0 *inside* the namespace, but cannot escape.
-- **Runtime base:** `/usr` and `/lib64` are bind-mounted read-only so
-  dynamically-linked binaries can execute. On merged-`/usr` systems both
-  must be bound explicitly because bwrap does not follow symlinks across
-  bind mounts.
-- **Pseudo-filesystems:** `/dev`, `/proc`, and a fresh `/tmp` (tmpfs) are
-  mounted.
-- **Policy grants:** Each `filesystem.read` path is `--ro-bind`'d; each
-  `filesystem.write` path is `--bind`'d. Paths inside the runtime base
-  cannot be granted write access.
-- **Proxy bridge:** The Warden binary is bind-mounted to `/.warden/proxy-bridge`
-  inside the namespace and run with `__proxy-bridge` to expose a loopback
-  HTTP proxy on `127.0.0.1:18080`. The host-side egress proxy connects via
-  a bind-mounted Unix socket at `/.warden/host-proxy/egress.sock`.
-- **Environment:** Only names in `env.allow` are forwarded; all others are
-  discarded. Proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`) are
-  injected automatically.
-- **Auditing:** If a logger is configured, Warden wraps the bwrap
-  invocation in `strace -f -e trace=%file,%network`, writing syscall traces
-  to a temp file that is imported into the audit log after the sandbox
-  exits. (On Windows the equivalent audit source is the real-time ETW
-  session; on macOS the structured network events come from the egress
-  proxy.)
+**Docker** — runs the command with `--network none` and only policy-granted paths
+mounted. The in-container bridge must be a Linux ELF binary; on macOS or Windows
+set `WARDEN_DOCKER_BRIDGE`. Default image: `alpine:3.20`, override with
+`WARDEN_DOCKER_IMAGE`.
 
-### macOS`sandbox-exec` (Seatbelt)
-
-Apple's `sandbox-exec` enforces a generated Seatbelt profile. The profile
-denies all filesystem and network access by default; grants are added for
-each policy-allowed path and for loopback TCP to the egress proxy bridge.
-File denies produce `EPERM`; structured audit events come from the egress
-proxy. Seatbelt is deprecated by Apple but remains functional.
-
-### Docker
-
-When no native backend is available, Warden runs the command in a Docker
-container with `--network none`. Host paths are bind-mounted deny-by-default
-(only policy-granted paths are mounted). The in-container proxy bridge is
-the current Warden ELF binary (Linux). On macOS/Windows hosts, set
-`WARDEN_DOCKER_BRIDGE` to a cross-compiled Linux binary. The default image
-is `alpine:3.20` (override with `WARDEN_DOCKER_IMAGE`).
-
-### Windows: AppContainer + WFP + ETW (M5)
-
-The backend runs the command under an AppContainer (LowBox) token derived
-from the policy: filesystem capabilities are installed as DACL grants,
-Windows Filtering Platform (WFP) rules on a per-run sublayer permit only
-loopback traffic to the egress proxy and deny everything else outbound, a
-Job Object enforces process-tree memory/time limits, and a real-time ETW
-session audits Kernel-File activity for the process tree. Warden refuses to
-run if any of these primitives fail to install. It never falls back to an
-unrestricted process. Note that WFP and ETW both require an elevated (admin)
-process; see `docs/security.md` for the known limitations.
+**Windows (AppContainer)** — a LowBox token with DACL grants, per-run WFP rules
+that permit only loopback to the proxy, a Job Object for process-tree limits, and
+a real-time ETW session for file audit. If any primitive fails to install, Warden
+refuses to run. WFP and ETW require an elevated process.
 
 ## Policy flow
 
-```
-policy.yaml
-    │
-    ▼
-Load(path)                  // Read file, decode YAML with KnownFields(true)
-    │
-    ▼
-ResolvePaths(dir)           // Resolve relative paths against policy file's dir
-    │
-    ▼
-Validate()                  // Check semantic constraints (absolute paths, valid hosts, etc.)
-    │
-    ▼
-ResolveCommand(cli)         // Merge CLI-specified command with policy.command
-    │
-    ▼
-BuildBwrapArgs(cmd, p)      // Translate to backend-specific arguments
-    │
-    ▼
-spawn(process)              // Execute with stdio passthrough
+```text
+Load (KnownFields) → ResolvePaths → Validate → ResolveCommand → backend args → spawn
 ```
 
-Key invariant: **unknown YAML keys are rejected** (`KnownFields(true)`), so
-typos in policy files fail closed rather than being silently ignored.
+Unknown YAML keys are rejected, so a typo fails closed instead of being silently
+ignored. Relative filesystem paths resolve against the policy file's directory.
 
-## Egress proxy architecture
+## Egress proxy
 
-The egress proxy is the *only* network出口 from the sandbox:
+The proxy is the only route out of the sandbox:
 
-1. On Linux, the sandbox gets a private network namespaceno default route,
-   no external interfaces. `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY` point
-   to `127.0.0.1:18080` (the bridge inside the namespace).
-2. The bridge accepts loopback TCP connections and forwards them over a
-   bind-mounted Unix socket to the host-side proxy.
-3. The host-side proxy checks the hostname against `network.allow` *before*
-   performing any DNS lookup or TCP connection. Blocked requests return 403.
-4. Allowed connections are forwarded to the upstream host. For HTTP CONNECT
-   (HTTPS/TLS), the proxy hijacks the connection and bidirectionally pumps
-   data.
-5. Every allow/deny decision is logged as a structured audit event.
+1. The sandbox has a private network namespace with no default route.
+   `HTTP_PROXY`, `HTTPS_PROXY`, and `ALL_PROXY` point to the loopback bridge.
+2. The bridge forwards to the host proxy over a Unix socket.
+3. The host proxy checks `network.allow` **before** DNS lookup or connecting.
+   Blocked requests return 403.
+4. Allowed connections are forwarded; HTTPS uses CONNECT and pumps bytes both
+   ways. Each decision is audited.
 
-DNS leakage is prevented because DNS resolution only happens inside the
-proxy, after the allowlist check. Direct DNS queries from the sandbox have
-no route.
+Because DNS happens only inside the proxy after the allowlist check, a blocked
+host cannot leak through DNS. Direct DNS and direct TCP have no route.
 
-## Audit log flow
+## Audit log
 
-- **Persistent log:** `${XDG_STATE_HOME:-~/.local/state}/warden/audit.jsonl`
- append-only, mode `0o600`, written by the parent process.
-- **Trace logs:** `${XDG_STATE_HOME:-~/.local/state}/warden/traces/<timestamp>.jsonl`
- per-session logs created by `warden trace`, used as input to `warden init`.
-- **Linux strace temp:** `/tmp/warden-strace-*.log`deleted after import.
+- Persistent: `${XDG_STATE_HOME:-~/.local/state}/warden/audit.jsonl`,
+  append-only, mode `0600`, written by the parent.
+- Traces: `.../warden/traces/<timestamp>.jsonl`, consumed by `warden init`.
+- Linux strace temp files: `/tmp/warden-strace-*.log`, deleted after import.
 
-Each event is a JSON object with fields: `timestamp`, `type` (`file` or
-`network`), `action`, `resource`, `allowed` (bool), `reason`.
+Events carry `timestamp`, `type` (`file` or `network`), `action`, `resource`,
+`allowed`, and `reason`. Read them with `warden logs`.
 
-View with `warden logs [--tail N] [--follow]`.
+## Limits
 
-## Limits enforcement (Linux)
+On Linux, `memory_mb` samples resident memory of the launcher process group every
+25 ms; `timeout_s` is a wall-clock timer. On breach Warden sends SIGTERM, waits
+750 ms, sends SIGKILL, and logs a `limit` event.
 
-`limits.memory_mb` is enforced by sampling the resident memory of the
-launcher process group every 25 ms. `limits.timeout_s` is a wall-clock timer.
-On breach:
-
-1. SIGTERM is sent to the process group.
-2. After 750 ms, SIGKILL is sent if the process has not exited.
-3. A structured `limit` audit event is logged.
-
-Limits are **not** currently enforced on macOS or Docker backends.
+Other backends vary in what they enforce — verify on your platform with
+`warden doctor --prove`. No backend throttles CPU or uses cgroups for limits.
+See [Platform Support](testing-platforms.md).

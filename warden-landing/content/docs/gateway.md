@@ -1,80 +1,68 @@
 # Gateway Integration
 
-Warden wraps MCP servers registered in a gateway (or client) config so each
-one runs sandboxed. The gateway keeps orchestrating; Warden becomes the spawn
-prefix for every local server.
+Warden can wrap servers registered in a gateway or client config so each local
+server runs sandboxed. The gateway keeps orchestrating; Warden becomes the spawn
+prefix for every stdio entry.
 
 ## Supported configs
 
-| Family | File | Shape |
-|---|---|---|
-| Claude-style JSON | `mcp.json`, `claude_desktop_config.json` | `{"mcpServers": {"name": {"command","args","env","cwd"}}}` (also `"servers"`, `"type"/"url"` for remote) |
-| Gateway YAML – upstreams | `config.yaml` (jonfairbanks/mcp-gateway) | `upstreams: [{id, transport, command, args, env, endpoint}]` |
-| Gateway YAML – backends | `gateway.yaml` (MikkoParkkola/mcp-gateway) | `backends: {name: {command, env, http_url}}` |
+| Family | Shape |
+|---|---|
+| Claude-style JSON | `mcpServers` (or `servers`) with `command`, `args`, `env`, `cwd`; remote entries use `type`/`url` |
+| Gateway YAML — upstreams | `upstreams: [{id, transport, command, args, env, endpoint}]` |
+| Gateway YAML — backends | `backends: {name: {command, env, http_url}}` |
 
-Only **stdio** entries (a local command) can be sandboxed. Remote entries
-(`type`/`url`, `endpoint`, `http_url`, non-stdio `transport`) are skipped with
-a reason. There is no local process to confine.
+Only entries with a local command can be sandboxed. Remote entries (`endpoint`,
+`http_url`, non-stdio transport) are skipped with a reason because there is no
+local process to confine.
 
 ## Workflow
 
-> **One server, one client?** You don't need the gateway workflow. Run
-> `warden add <pack-or-npm-package> to <client>` to prepare, sandbox, and
-> register the server in one command. The flow below is for wrapping **many**
-> servers already registered in a gateway or client config.
-
 ```bash
-# 1. Generate deny-by-default policies (never overwrites existing files)
+# 1. Generate deny-by-default policies; never overwrites
 warden gateway init --config mcp.json --policies ./policies
 warden gateway list --config mcp.json --policies ./policies
 
-# 2. Widen what each server needs (trace, then edit the policy)
+# 2. Widen grants per server (trace, then edit the policy)
 warden trace -- /usr/bin/node ./server/dist/index.js
 warden init --log <trace.jsonl> --output /tmp/starter.yaml
-# ... merge observations into policies/<server>.yaml ...
 
-# 3a. Run one server sandboxed (for debugging)
+# 3a. Debug one server sandboxed
 warden gateway run --config mcp.json --policies ./policies --server github
 
-# 3b. Point the gateway at sandboxed servers (for production)
+# 3b. Emit a wrapped gateway config
 warden gateway wrap --config mcp.json --policies ./policies \
-    --warden-bin /usr/local/bin/warden --output mcp.wrapped.json
-# then start the gateway against mcp.wrapped.json
+  --warden-bin /usr/local/bin/warden --output mcp.wrapped.json
 ```
+
+Start the gateway against `mcp.wrapped.json` after step 3b.
 
 ## How `wrap` works
 
-Each stdio entry's command becomes:
+Each stdio command becomes:
 
-```
+```text
 <warden-bin> run --policy <policies>/<name>.yaml -- <original command...>
 ```
 
-The wrapped file keeps the original `env` **values**: at runtime the gateway
-spawns `warden run` with those values in its environment, and Warden forwards
-only the names in the policy's `env.allow` to the sandboxed server. Policies
-never store secrets.
-
-`wrap` fails closed when any stdio server lacks a policy. Run `gateway init`
-first. Remote entries pass through untouched.
+The wrapped file keeps the original env **values**. At runtime the gateway passes
+them to `warden run`, and Warden forwards only names in the policy's `env.allow`.
+Policies never store secrets. `wrap` fails closed when a stdio server has no
+policy; run `gateway init` first. Remote entries pass through untouched.
 
 ## Environment templates
 
-Gateway `env` values may reference the parent environment:
+- `${NAME}` — required; a missing variable is an error, never an empty secret.
+- `${NAME:-default}` — optional fallback.
 
-- `${NAME}`required; missing variable is an error, never an empty secret.
-- `${NAME:-default}`optional fallback.
-
-For `gateway run`, pre-existing process env wins over the gateway default, so
-`export GITHUB_TOKEN=...` overrides the file. For `wrap`, expansion happens
-when the gateway spawns the server (i.e. inside `warden gateway run` semantics,
-the gateway itself passes values through to the `warden run` child).
+For `gateway run`, the existing process environment wins over the gateway
+default, so `export GITHUB_TOKEN=...` overrides the file. For `wrap`, expansion
+happens when the gateway spawns the server.
 
 ## Security notes
 
-- Starter policies grant **nothing**: no filesystem paths, no network hosts.
-  Widen them deliberately after `warden trace`.
-- Only `env` names enter the policy; values live in the gateway config and
-  the runtime environment.
-- A missing policy, an unknown `--server`, or a remote `--server` is a
-  hard error. Warden never runs the server unsandboxed.
+- Starter policies grant nothing: no paths, hosts, or env vars. Widen them
+  deliberately after tracing.
+- Only env names enter a policy; values stay in the gateway config and runtime.
+- A missing policy, unknown `--server`, or remote `--server` is a hard error.
+  Warden never runs that server unsandboxed.

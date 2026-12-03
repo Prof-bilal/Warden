@@ -1,7 +1,5 @@
 # Review a package with Warden Install Guard
 
-[Watch a two-hour-old fixture release get blocked](/videos/warden-install-guard.mp4).
-
 Run a guard-enabled Warden build with npm and Node.js or with Python and pip.
 Choose a package and a new destination path whose parent already exists.
 Replace these example packages with the release you want to review.

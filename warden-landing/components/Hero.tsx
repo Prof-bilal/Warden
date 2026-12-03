@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import CopyChip from "@/components/bp/CopyChip";
+import SandboxVisualizer from "@/components/SandboxVisualizer";
 
 const installCommand = "npm i -g warden-sandbox-cli@beta";
 
@@ -17,33 +18,43 @@ export default function Hero() {
   return (
     <section className="home-hero">
       <div>
-        <p className="home-meta">Open source / MIT licensed</p>
-        <h1>Give AI tools only the access they need.</h1>
+        <p className="home-meta">Open source · MIT · runs locally</p>
+        <h1>Your AI tools run with all your permissions. Warden gives them less.</h1>
         <p className="home-intro">
-          Warden is a local sandbox for AI tools and MCP servers. Review packages
-          before installing and set explicit permissions for files, networks, and secrets.
+          A local, open-source sandbox for MCP servers — the servers that connect
+          AI clients to tools and data — and coding agents. Grant only the files,
+          hosts, and environment variables a tool needs, and see every decision in
+          the audit log. Deny by default. Fail closed.
         </p>
         <div className="home-actions">
-          <Link href="/docs/install" className="site-cta home-cta">
-            Get started <ArrowRight size={16} aria-hidden="true" />
+          <Link href="/docs/install" className="site-cta home-cta" data-analytics="hero-install">
+            Install Warden <ArrowRight size={16} aria-hidden="true" />
           </Link>
-          <a href="https://github.com/Prof-bilal/Warden">
+          <Link href="#boundary">
+            See a blocked request <span aria-hidden="true">↓</span>
+          </Link>
+          <a
+            href="https://github.com/Prof-bilal/Warden"
+            data-analytics="hero-github"
+          >
             View on GitHub <span aria-hidden="true">↗</span>
           </a>
         </div>
         <CopyChip value={installCommand} className="home-copy" />
       </div>
 
-      <div className="home-terminal">
-        <div className="home-terminal-label">
-          <span>policy.yaml</span>
-          <span>Example policy</span>
-        </div>
-        <pre><code>{policy}</code></pre>
-        <div className="home-terminal-command">
-          <span aria-hidden="true">$ </span>
-          <code>warden run --policy ./policy.yaml</code>
-        </div>
+      <div className="home-hero-demo">
+        <SandboxVisualizer compact />
+        <details className="home-policy">
+          <summary>View the example policy</summary>
+          <div className="home-policy-body">
+            <pre><code>{policy}</code></pre>
+            <p className="home-policy-command">
+              <span aria-hidden="true">$ </span>
+              <code>warden run --policy ./policy.yaml</code>
+            </p>
+          </div>
+        </details>
       </div>
     </section>
   );

@@ -1,214 +1,128 @@
 # Write a Policy
 
-Writing `policy.yaml` is **simple**. You only need to declare **three things**:
-**what it can read**, **where it can reach on the network**, and **which secrets it can receive**.
+A Warden policy is denial by default. You declare three allowlists — files,
+hosts, and environment variable names — plus the command to run and optional
+resource limits. Everything you do not list is unavailable.
 
-## Basic Structure
+## Minimal policy
 
 ```yaml
-command: ["node", "server.js"]
+command: ["/usr/bin/node", "./server/dist/index.js"]
 
 filesystem:
   read: ["./data"]
-  write: ["./output"]
+  write: []
 
 network:
   allow: ["api.example.com"]
 
 env:
   allow: ["API_KEY"]
-```
-
-That's it. Anything **not** in the list **does not exist** inside the sandbox.
-
----
-
-## Step 1: `command` - How the server starts
-
-```yaml
-command: ["/usr/bin/node", "./server/dist/index.js"]
-```
-
-- First element: the **absolute path** to the executable
-- Remaining elements: arguments
-
-**Tip:** A bare name (`node`, `npx`) also works and resolves through `PATH`.
-But in a **checked-in policy**, write the **absolute path**.
-
----
-
-## Step 2: `filesystem` - What it can read and write
-
-```yaml
-filesystem:
-  read: ["./data", "./config"]     # Only these directories are readable
-  write: ["./output"]              # Only this directory is writable
-```
-
-**Rules:**
-
-- Relative paths resolve against the **policy file's directory**
-- `read` = **read-only** mount
-- `write` = **read and write**
-- Any path not in the list is **invisible** (not "permission denied", it literally **does not exist**)
-
-**Common patterns:**
-
-| Use Case | read | write |
-|---|---|---|
-| Cache only | `[]` | `["./cache"]` |
-| Read-only data | `["./data"]` | `[]` |
-| Read + write | `["./data"]` | `["./output"]` |
-
----
-
-## Step 3: `network` - Where it can connect
-
-```yaml
-network:
-  allow:
-    - "api.github.com"
-    - "api.slack.com"
-```
-
-**Rules:**
-
-- **Hostnames** or **IP addresses** only
-- Ports are **not** part of the grant (the proxy forwards them)
-- **DNS resolution is blocked** for hosts that are not allowed
-- `[]` = **no network access**
-
----
-
-## Step 4: `env` - Which secrets it can receive
-
-```yaml
-env:
-  allow:
-    - "GITHUB_TOKEN"
-    - "NODE_ENV"
-    - "HOME"
-```
-
-**Rules:**
-
-- Write **names** only, values are **never** stored in the policy
-- Values come from the **parent shell** at runtime
-- `[]` = **empty environment** (no variables)
-
-**Security tip:** Do **not** grant `HOME` if you are also granting `~/.ssh`.
-
----
-
-## Step 5: `limits` - Resource caps
-
-```yaml
-limits:
-  memory_mb: 512       # Max memory (MB)
-  timeout_s: 300       # Max time (seconds)
-```
-
-- `0` or omitted = **no limit**
-- Enforced on **Linux** (the process is **killed** when a limit is breached)
-
----
-
-## Complete Examples
-
-The examples below use placeholder paths. Replace each `command` with the absolute path to that server's entry file on your machine. The [server guides](policy-github.md) give exact paths and tested policies.
-
-### GitHub MCP Server
-
-```yaml
-command: ["/usr/bin/node", "/path/to/server-github/dist/index.js"]
-
-filesystem:
-  read: ["./cache"]
-  write: ["./output"]
-
-network:
-  allow: ["api.github.com"]
-
-env:
-  allow: ["GITHUB_TOKEN", "HOME"]
-
-limits:
-  memory_mb: 256
-  timeout_s: 300
-```
-
-### Slack MCP Server
-
-```yaml
-command: ["/usr/bin/node", "/path/to/server-slack/dist/index.js"]
-
-filesystem:
-  read: []
-  write: ["./cache"]
-
-network:
-  allow: ["slack.com", "api.slack.com"]
-
-env:
-  allow: ["SLACK_BOT_TOKEN", "SLACK_TEAM_ID", "HOME"]
-
-limits:
-  memory_mb: 256
-  timeout_s: 300
-```
-
-### Filesystem MCP Server
-
-```yaml
-command: ["/usr/bin/node", "/path/to/server-filesystem/dist/index.js"]
-
-filesystem:
-  read: ["./my-files"]
-  write: []
-
-network:
-  allow: []
-
-env:
-  allow: []
 
 limits:
   memory_mb: 128
   timeout_s: 60
 ```
 
----
+Relative paths resolve against the policy file's directory, not your shell.
 
-## Shortcut: Auto-Generate a Policy
+## 1. `command`
 
-**Do not guess** the policy. **Trace first**:
-
-```bash
-# Step 1: Run the server and record its access
-warden trace -- node server.js
-
-# Step 2: Generate a policy from the trace
-warden init
+```yaml
+command: ["/usr/bin/node", "./server/dist/index.js"]
 ```
 
-`init` grants only **successful** observed accesses, so the draft is not always complete. **Review** the generated policy, tighten anything too broad, then run it. If a file is missing, `warden logs` shows the denial, and you add that grant.
+The first element is the executable; the rest are arguments. Prefer an absolute
+path in a checked-in policy. Bare names (`node`, `npx`) resolve through `PATH`
+and fail closed when they cannot be found.
 
----
+## 2. `filesystem`
 
-## Common Mistakes
+```yaml
+filesystem:
+  read: ["./data", "./config"]
+  write: ["./output"]
+```
+
+- `read` mounts read-only. `write` mounts read-write and already includes reads.
+- An unlisted path is not granted; on Linux it is not mounted at all.
+- Grant the smallest directories the server needs, never the whole home or
+  project root.
+
+| Goal | `read` | `write` |
+|---|---|---|
+| Cache only | `[]` | `["./cache"]` |
+| Read-only data | `["./data"]` | `[]` |
+| Read and write | `["./data"]` | `["./output"]` |
+
+## 3. `network`
+
+```yaml
+network:
+  allow: ["api.github.com", "api.slack.com"]
+```
+
+Bare hostnames or IP literals only. Ports, paths, URLs, and wildcards are
+rejected; list each host. DNS for unlisted hosts is blocked. `[]` means no
+network.
+
+## 4. `env`
+
+```yaml
+env:
+  allow: ["GITHUB_TOKEN", "NODE_ENV", "HOME"]
+```
+
+Only names are stored; values come from the parent shell at runtime. `[]` means
+an empty environment. Do not pair `HOME` with a broad read grant such as
+`~/.ssh`.
+
+## 5. `limits`
+
+```yaml
+limits:
+  memory_mb: 512
+  timeout_s: 300
+```
+
+`0` or omitted disables a limit. Memory and time are enforced on Linux; other
+backends vary, so verify on the machine you deploy to. No backend throttles CPU.
+See [Platform Support](testing-platforms.md).
+
+## Validate and run
+
+```bash
+warden run --dry-run --policy ./policy.yaml   # parse, print, do not launch
+warden run --policy ./policy.yaml
+warden logs --tail 50                    # what was allowed or denied
+```
+
+If the server needs more, `warden logs` names the denied resource, and you add
+exactly that grant. Do not widen a whole directory to fix one file.
+
+## Generate a starting point
+
+```bash
+warden trace -- node server.js   # unsandboxed: records what the server touches
+warden init                      # writes policy.yaml; refuses to overwrite
+```
+
+`init` only turns successful observed accesses into grants. Review the result and
+remove anything broader than necessary before the first sandboxed run.
+
+## Common mistakes
 
 | Mistake | Fix |
 |---|---|
-| Same path in read AND write | A **write grant subsumes read**. Put it only under `write` |
-| `HOME` + broad filesystem | Granting `HOME` **and** `~/.ssh` leaks SSH keys |
-| Wildcard hosts (`*`) | **Not supported**. List each host separately |
-| Bare command name | Use an **absolute path**, or rely on `PATH` |
-| No limits set | Set **memory/timeout** (especially in CI) |
+| Same path in `read` and `write` | Keep it only under `write` |
+| `HOME` plus `~/.ssh` read | Grant neither, or only what the server needs |
+| Wildcard host | List each hostname |
+| Bare executable in a shared policy | Use an absolute path |
+| No limits in CI | Set `memory_mb` and `timeout_s` |
 
----
+## Next steps
 
-## Next Steps
-
-- [Server Guides](policy-github.md), a detailed guide for each MCP server
-- [Compatibility Matrix](compatibility.md), 18 tested servers with exact policies
-- [Schema Reference](schema.md), a detailed explanation of every field
+- [Example policies](examples.md) — tested starters for common servers.
+- [Server guides](policy-filesystem.md) — exact grants for each supported server.
+- [Schema reference](schema.md) — every field and default.
+- [Security review](security.md) — what the policy does and does not prove.

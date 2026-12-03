@@ -7,6 +7,8 @@ import Link from "next/link";
 import PageShell from "@/components/PageShell";
 import MarkdownContent from "@/components/MarkdownContent";
 import DocsSidebar from "@/components/DocsSidebar";
+import DocsQuickStart from "@/components/DocsQuickStart";
+import DocVideo from "@/components/DocVideo";
 import JsonLd from "@/components/JsonLd";
 import { breadcrumbSchema, faqPageSchema } from "@/lib/schema";
 import {
@@ -204,6 +206,16 @@ export default async function DocPage({
             <h1 className="accent-heading font-mono text-[1.9rem] font-semibold leading-[1.08] tracking-[-0.03em] text-offwhite sm:text-[2.5rem]">
               {title}
             </h1>
+
+            <DocsQuickStart slug={slug} />
+
+            {slug === "install-guard" && (
+              <DocVideo
+                src="/videos/warden-install-guard-terminal.mp4"
+                poster="/videos/warden-install-guard-poster.jpg"
+                caption="A real guard run: the release-age check blocks @vitejs/plugin-react@6.3.1 before npm installs it."
+              />
+            )}
 
             <div className="mt-8">
               {/* The page already renders an H1; strip the markdown's own H1 to keep exactly one per page. */}

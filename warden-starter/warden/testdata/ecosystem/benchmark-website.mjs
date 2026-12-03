@@ -28,7 +28,7 @@ try {
     evidence.checks.push(path);
   }
   const entryPoints = [/href="\/docs\/zero-config"/, /href="\/docs\/quickstart"/, /href="\/docs\/autopilot"/];
-  await page("/", ...entryPoints, /id="autopilot"/, /Warden Autopilot preview/, /Linux development preview/);
+  await page("/", ...entryPoints);
   await page("/docs/install", /warden-sandbox-cli@beta/, /releases\/download\/v0\.2\.0-beta\.12/);
   await page("/docs", ...entryPoints);
   await page("/docs/zero-config", /warden run npx @modelcontextprotocol\/server-filesystem/);
@@ -37,7 +37,7 @@ try {
   await page("/setup", ...entryPoints);
   await page("/setup/codex", /Warden setup for (?:OpenAI )?Codex/i);
   await page("/setup/claude-code", /Warden setup for Claude Code/i);
-  await page("/v2", ...entryPoints, /warden-v2-intro\.mp4/, /href="\/#autopilot"/);
+  await page("/v2", ...entryPoints, /warden-v2-showcase\.mp4/);
   await page("/testing", /138333061916/, /skipped the native MCP gateway smoke test/);
   await page("/docs/proof", /href="\/testing"/);
   await page("/compatibility", /href="\/testing"/);

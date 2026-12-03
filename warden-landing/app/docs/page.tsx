@@ -5,6 +5,7 @@ import { breadcrumbSchema } from "@/lib/schema";
 import Link from "next/link";
 import PageShell from "@/components/PageShell";
 import DocsSidebar from "@/components/DocsSidebar";
+import CodeBlock from "@/components/CodeBlock";
 
 export const metadata: Metadata = {
   title: { absolute: "Warden documentation" },
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
     description:
       "Learn how to run local tools and MCP servers with explicit file, network, environment, and resource permissions.",
     url: `${SITE_URL}/docs`,
-    images: [{ url: `${SITE_URL}/og-image.png`, width: 1200, height: 630, alt: "Warden documentation" }],
+    images: [{ url: "/og-image.png", width: 1200, height: 630, alt: "Warden documentation" }],
   },
   twitter: {
     card: "summary_large_image",
@@ -27,63 +28,79 @@ export const metadata: Metadata = {
   },
 };
 
-const CARDS = [
+const GROUPS = [
   {
-    title: "Run a reviewed MCP server",
-    body: "Start the Filesystem launcher on Linux and share one read-only directory.",
-    href: "/docs/zero-config",
+    title: "Run something",
+    hint: "A first protected process",
+    cards: [
+      {
+        title: "Autopilot quickstart",
+        body: "Approve an offline Linux task. No YAML.",
+        href: "/docs/autopilot",
+      },
+      {
+        title: "Filesystem, no policy",
+        body: "Start the reviewed MCP server with one read-only folder.",
+        href: "/docs/zero-config",
+      },
+      {
+        title: "Manual policy quickstart",
+        body: "Write five fields and see a denied read.",
+        href: "/docs/quickstart",
+      },
+    ],
   },
   {
-    title: "Start with Autopilot",
-    body: "Run an approved offline tool on Linux and review workspace changes without writing YAML.",
-    href: "/docs/autopilot",
+    title: "Extend the boundary",
+    hint: "Policies, clients and agents",
+    cards: [
+      {
+        title: "Write a policy",
+        body: "Grant files, hosts and variables one field at a time.",
+        href: "/docs/write-policy",
+      },
+      {
+        title: "Connect an MCP client",
+        body: "Preview and undo a launcher change for your host.",
+        href: "/docs/ecosystem-setup",
+      },
+      {
+        title: "Protect an AI agent",
+        body: "Let it edit a sanitized copy with secrets hidden.",
+        href: "/docs/agent-workspace",
+      },
+    ],
   },
   {
-    title: "Manual policy quickstart",
-    body: "Write a small policy when you need explicit grants or are using another supported platform.",
-    href: "/docs/quickstart",
-  },
-  {
-    title: "Protect an AI agent",
-    body: "Let a coding agent work on a sanitized project copy while protected values stay hidden and host changes require review.",
-    href: "/docs/agent-workspace",
-  },
-  {
-    title: "Write a policy",
-    body: "Choose the files, hosts, environment names, and runtime limits a tool actually needs.",
-    href: "/docs/write-policy",
-  },
-  {
-    title: "Connect an MCP server",
-    body: "Run local MCP servers through Warden and keep their filesystem, network, and environment access explicit.",
-    href: "/docs/client-proxy",
-  },
-  {
-    title: "Install",
-    body: "Check platform requirements for Linux, macOS, Windows, and the Docker fallback before you run.",
-    href: "/docs/install",
-  },
-  {
-    title: "Policy schema",
-    body: "Look up every policy field, validation rule, and platform-specific enforcement note.",
-    href: "/docs/schema",
-  },
-  {
-    title: "CLI reference",
-    body: "Find the commands and flags for running, tracing, logging, connecting, and reviewing.",
-    href: "/docs/cli",
-  },
-  {
-    title: "Compatibility matrix",
-    body: "See which tested MCP servers work, need setup, or have known limitations.",
-    href: "/docs/compatibility",
-  },
-  {
-    title: "Security review",
-    body: "Understand what Warden enforces, what it cannot guarantee, and how to verify your own setup.",
-    href: "/docs/security",
+    title: "Look it up",
+    hint: "Reference and limits",
+    cards: [
+      {
+        title: "CLI reference",
+        body: "Every command, flag and exit code.",
+        href: "/docs/cli",
+      },
+      {
+        title: "Policy schema",
+        body: "Every field and where it is enforced.",
+        href: "/docs/schema",
+      },
+      {
+        title: "Security and limits",
+        body: "What the sandbox does and does not cover.",
+        href: "/docs/security",
+      },
+    ],
   },
 ];
+
+const QUICK_LINKS = [
+  ["/docs/install", "Install"],
+  ["/docs/compatibility", "Server compatibility"],
+  ["/docs/testing-platforms", "Platform support"],
+  ["/docs/faq", "Troubleshooting"],
+  ["/docs/proof", "Test evidence"],
+] as const;
 
 function Sidebar({ mobile = false }: { mobile?: boolean }) {
   return mobile ? (
@@ -134,32 +151,122 @@ export default function Docs() {
 
           <article className="min-w-0 flex-1">
             <h1 className="accent-heading font-mono text-[1.9rem] font-semibold leading-[1.1] tracking-[-0.02em] text-offwhite sm:text-[2.4rem]">
-              Warden documentation
+              Get from install to a protected run.
             </h1>
             <p className="mt-5 max-w-[42rem] font-sans text-[15px] leading-[1.75] text-muted">
-              Start with Autopilot for approved offline tasks on Linux. Use a manual
-              policy when you need custom grants or a different supported platform.
+              Every guide opens with a one-minute overview, then keeps the exact
+              flags and limits below it. Start with the short path here, or jump
+              to the task you already have.
             </p>
 
-            <div className="mt-12 grid gap-px border border-hair bg-hair md:grid-cols-2">
-              {CARDS.map((card) => (
-                <Link
-                  key={card.title}
-                  href={card.href}
-                  className="group bg-cell p-6 transition-colors hover:bg-offwhite/[0.03]"
+            <section
+              aria-labelledby="first-run-title"
+              className="mt-8 border border-hair bg-cell"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hair px-4 py-2.5">
+                <span
+                  id="first-run-title"
+                  className="font-mono text-[10px] uppercase tracking-micro text-acid"
                 >
-                  <h2 className="font-mono text-[15px] font-semibold text-offwhite">
-                    {card.title}
-                    <span
-                      className="ml-2 inline-block text-acid transition-transform group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    >
-                      →
-                    </span>
-                  </h2>
-                  <p className="mt-2 font-sans text-[13px] leading-[1.7] text-muted">
-                    {card.body}
+                  Start here · 60 seconds
+                </span>
+                <span className="font-mono text-[9px] uppercase tracking-micro text-muted">
+                  Install · check · pick a path
+                </span>
+              </div>
+
+              <div className="grid gap-6 p-5 lg:grid-cols-[1fr_1.05fr]">
+                <ol className="min-w-0 space-y-3">
+                  {[
+                    ["Install the beta CLI", "One global npm package."],
+                    ["Run warden doctor", "Fix the dependency it names, if any."],
+                    ["Pick your first path", "A launcher, Autopilot, or a manual policy."],
+                  ].map(([title, body], index) => (
+                    <li key={title} className="flex gap-3">
+                      <span
+                        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center border border-hair font-mono text-[10px] text-acid"
+                        aria-hidden="true"
+                      >
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block text-[13.5px] font-medium text-offwhite">
+                          {title}
+                        </span>
+                        <span className="block text-[12.5px] leading-5 text-muted">
+                          {body}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+
+                <div className="min-w-0">
+                  <CodeBlock>
+                    {[
+                      "npm i -g warden-sandbox-cli@beta",
+                      "warden doctor",
+                    ].join("\n")}
+                  </CodeBlock>
+                  <p className="mt-3 text-[12px] leading-5 text-muted">
+                    Linux needs <code>bwrap</code> and <code>strace</code>. Warden
+                    refuses to run rather than start without a sandbox.
                   </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-x-5 gap-y-2 border-t border-hair px-5 py-3.5 text-[13px]">
+                <Link href="/docs/zero-config" className="text-blueprint">
+                  Reviewed Filesystem →
+                </Link>
+                <Link href="/docs/autopilot" className="text-blueprint">
+                  Autopilot →
+                </Link>
+                <Link href="/docs/quickstart" className="text-blueprint">
+                  Manual policy →
+                </Link>
+              </div>
+            </section>
+
+            {GROUPS.map((group) => (
+              <section key={group.title} className="mt-10">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-hair pb-2.5">
+                  <h2 className="font-mono text-[10px] font-medium uppercase tracking-micro text-offwhite">
+                    {group.title}
+                  </h2>
+                  <span className="font-mono text-[9px] uppercase tracking-micro text-muted">
+                    {group.hint}
+                  </span>
+                </div>
+                <div className="mt-4 grid gap-px border border-hair bg-hair md:grid-cols-3">
+                  {group.cards.map((card) => (
+                    <Link
+                      key={card.title}
+                      href={card.href}
+                      className="group bg-cell p-5 transition-colors hover:bg-offwhite/[0.03]"
+                    >
+                      <h3 className="font-mono text-[14px] font-semibold text-offwhite">
+                        {card.title}
+                        <span
+                          className="ml-2 inline-block text-acid transition-transform group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        >
+                          →
+                        </span>
+                      </h3>
+                      <p className="mt-2 font-sans text-[12.5px] leading-[1.65] text-muted">
+                        {card.body}
+                      </p>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            ))}
+
+            <div className="mt-8 flex flex-wrap gap-x-5 gap-y-2 border-t border-hair pt-4 text-[13px]">
+              {QUICK_LINKS.map(([href, label]) => (
+                <Link key={href} href={href} className="text-blueprint">
+                  {label} →
                 </Link>
               ))}
             </div>

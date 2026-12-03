@@ -16,7 +16,7 @@
   --link: #0b6ec5;
   --amber: #f2b600;
   --accent-text: #111;
-  --measure: 960px;
+  --measure: 1200px;
   --gutter: clamp(1rem, 4vw, 2rem);
   --site-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
@@ -390,6 +390,20 @@ button.site-cta:hover:not(:disabled) {
 
 .prose-warden tbody tr:hover {
   background: var(--surface);
+}
+
+@media (max-width: 640px) {
+  /* Keep wide reference tables readable instead of squeezing every column. */
+  .prose-warden table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    overflow-wrap: normal;
+  }
+
+  .prose-warden table code {
+    white-space: nowrap;
+  }
 }
 
 /* Lists */

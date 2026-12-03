@@ -52,7 +52,7 @@ export default function GuidesIndex() {
       />
 
       <div className="px-6 py-12 md:py-16">
-        <div className="mx-auto max-w-[48rem]">
+        <div className="mx-auto max-w-[64rem]">
           {ORDER.map((group, gi) => {
             const items = topics.filter((topic) => topic.section === group.section);
             if (items.length === 0) return null;

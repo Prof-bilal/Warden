@@ -43,7 +43,7 @@ export default function BlogIndex() {
       />
 
       <div className="px-6 py-12 md:py-16">
-        <div className="mx-auto max-w-[48rem]">
+        <div className="mx-auto max-w-[64rem]">
           <nav aria-label="Topic guides">
             <h2 className="font-mono text-[9.5px] uppercase tracking-micro text-muted">
               Start with a question

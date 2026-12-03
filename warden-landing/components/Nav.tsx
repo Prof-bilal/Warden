@@ -3,22 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, Download, Github, Menu, Moon, Star, Sun, X } from "lucide-react";
+import { ArrowRight, Download, Github, Menu, Moon, Sun, X } from "lucide-react";
 import { formatCount } from "@/lib/stats";
 import { themeStorageKey } from "@/lib/theme";
 
 const navLinks = [
   { href: "/docs", label: "Docs" },
-  { href: "/protection", label: "Security" },
-  { href: "/guides", label: "Examples" },
+  { href: "/protection", label: "Protection" },
+  { href: "/guides", label: "Guides" },
   { href: "/blog", label: "Blog" },
 ];
 
-type Stats = { stars: number | null; downloads: number | null };
+type Stats = { downloads: number | null };
 
 export default function Nav() {
   const [open, setOpen] = useState(false);
-  const [stats, setStats] = useState<Stats>({ stars: null, downloads: null });
+  const [stats, setStats] = useState<Stats>({ downloads: null });
   const [dark, setDark] = useState(false);
 
   useEffect(() => {
@@ -43,15 +43,13 @@ export default function Nav() {
 
     fetch("/api/stats", { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data: Stats | null) => {
+      .then((data: { downloads?: unknown } | null) => {
         if (cancelled || !data) return;
-        const stars =
-          typeof data.stars === "number" && data.stars >= 0 ? data.stars : null;
         const downloads =
           typeof data.downloads === "number" && data.downloads >= 0
             ? data.downloads
             : null;
-        if (stars !== null || downloads !== null) setStats({ stars, downloads });
+        if (downloads !== null) setStats({ downloads });
       })
       .catch(() => {})
       .finally(() => clearTimeout(timer));
@@ -63,7 +61,6 @@ export default function Nav() {
     };
   }, []);
 
-  const starsLabel = stats.stars === null ? null : formatCount(stats.stars);
   const downloadsLabel =
     stats.downloads === null ? null : formatCount(stats.downloads);
 
@@ -122,12 +119,6 @@ export default function Nav() {
           >
             <Github size={13} aria-hidden />
             GitHub
-            {starsLabel !== null && (
-              <span className="flex items-center gap-1 border-l border-hair pl-1.5 text-muted">
-                <Star size={9} aria-hidden />
-                {starsLabel}
-              </span>
-            )}
           </a>
           <Link
             href="/docs/install"
@@ -165,7 +156,7 @@ export default function Nav() {
           aria-label="Mobile navigation"
           id="mobile-navigation"
         >
-          <div className="mx-auto flex max-w-[960px] flex-col gap-1">
+          <div className="mx-auto flex max-w-[1200px] flex-col gap-1">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
@@ -199,12 +190,6 @@ export default function Nav() {
               >
                 <Github size={12} aria-hidden />
                 <span>GitHub</span>
-                {starsLabel !== null && (
-                  <span className="flex items-center gap-1 text-muted">
-                    <Star size={9} aria-hidden />
-                    {starsLabel}
-                  </span>
-                )}
               </a>
             </div>
             <Link

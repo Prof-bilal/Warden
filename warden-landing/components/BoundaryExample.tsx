@@ -1,51 +1,43 @@
-const withoutWarden = [
-  ["Read ./src", "Readable"],
-  ["Read .env", "Readable"],
-  ["Connect to api.github.com", "Reachable"],
-  ["Connect to api.openai.com", "Reachable"],
-];
-
-const withWarden = [
-  ["Read ./src", "Allowed"],
-  ["Read .env", "Denied"],
-  ["Connect to api.github.com", "Allowed"],
-  ["Connect to api.openai.com", "Denied"],
-];
+import WardenMark from "@/components/bp/WardenMark";
 
 export default function BoundaryExample() {
   return (
     <section id="boundary" className="home-section">
       <h2 className="accent-heading">Same tool. Smaller boundary.</h2>
       <p className="home-intro">
-        In this example, the policy grants access to source files and one API.
-        The sandbox blocks the other requests.
+        The policy grants read access to one shared folder. Everything else the
+        server tries in this session is refused.
       </p>
-      <div className="home-grid home-comparison">
-        <Comparison caption="Without Warden" rows={withoutWarden} />
-        <Comparison caption="With Warden" rows={withWarden} />
-      </div>
-      <a className="home-section-link" href="/videos/warden-zero-config.mp4">
-        Watch the Filesystem MCP demo <span aria-hidden="true">→</span>
-      </a>
-    </section>
-  );
-}
 
-function Comparison({ caption, rows }: { caption: string; rows: string[][] }) {
-  return (
-    <table>
-      <caption>{caption}</caption>
-      <thead className="sr-only">
-        <tr><th scope="col">Request</th><th scope="col">Result</th></tr>
-      </thead>
-      <tbody>
-        {rows.map(([request, result]) => (
-          <tr key={request}>
-            <th scope="row">{request}</th>
-            <td>{result}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+      <figure className="boundary-run">
+        <div className="boundary-run-head">
+          <span className="boundary-run-title">
+            <WardenMark size={12} />
+            Recorded run
+          </span>
+          <span className="boundary-run-meta">Filesystem MCP · Linux</span>
+        </div>
+        <video
+          controls
+          playsInline
+          preload="metadata"
+          poster="/videos/warden-boundary-terminal-poster.jpg"
+          className="boundary-run-video"
+        >
+          <source src="/videos/warden-boundary-terminal.mp4" type="video/mp4" />
+          Your browser cannot play this video.{" "}
+          <a href="/videos/warden-boundary-terminal.mp4">Download the demo</a>.
+        </video>
+        <figcaption className="boundary-run-foot">
+          <span className="boundary-run-policy">
+            <span>Policy</span> <code>./policy.yaml</code>
+          </span>
+          <span>
+            Captured from a real Linux run. One read allowed; every other
+            request blocked.
+          </span>
+        </figcaption>
+      </figure>
+    </section>
   );
 }

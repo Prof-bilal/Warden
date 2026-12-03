@@ -56,7 +56,7 @@ export default async function AuthorPage({
       <JsonLd data={breadcrumbs} />
 
       <div className="px-6 pb-20 pt-10 md:pt-14">
-        <div className="mx-auto max-w-[48rem]">
+        <div className="mx-auto max-w-[64rem]">
           <nav
             aria-label="Breadcrumb"
             className="mb-8 flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-micro text-muted"

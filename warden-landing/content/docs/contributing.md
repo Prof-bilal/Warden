@@ -1,28 +1,28 @@
 # Contributing to Warden
 
-This project is early-stage. See ROADMAP.md for the current milestone.
-Right now the most useful contributions are:
+Warden is still early, and the most useful contributions are:
 
-1. **Platform backends**: M4 Seatbelt/Docker work on macOS and M5
-   AppContainer, Windows Filtering Platform, ETW, and Job Object work on
-   Windows. Every backend must fail closed when an enforcement primitive is
-   unavailable.
-2. **Test servers**: point us at (or write) small, safe MCP servers we can
-   use as integration test fixtures for sandboxing behavior.
-3. **Schema review**: poke holes in the policy YAML schema in
-   ARCHITECTURE.md before too much code depends on it.
+1. **Platform backend fixes.** Linux uses bwrap, macOS Seatbelt, Windows
+   AppContainer with WFP and ETW, and Docker is the fallback. Every backend must
+   fail closed when an enforcement primitive is unavailable.
+2. **Test fixtures.** Small, safe MCP servers and escape-test scripts that show
+   a boundary holding — or not holding.
+3. **Policy schema review.** Challenge the schema where a real server has no
+   honest grant.
 
 ## Development setup
 
 ```bash
-git clone <this repo>
-cd warden
+cd warden-starter/warden
 go build ./...
 go vet ./...
-go test ./...
+go test ./... -count=1 -p 1
 ```
 
-Before changing shared code, also verify that it cross-builds:
+Run tests serially: parallel package tests can exhaust the process limit and
+fail for unrelated reasons.
+
+Before changing shared code, confirm it cross-builds:
 
 ```bash
 GOOS=darwin GOARCH=arm64 go build ./...
@@ -31,5 +31,6 @@ GOOS=windows GOARCH=amd64 go build ./...
 
 ## Pull requests
 
-Keep PRs scoped to one roadmap item where possible. Easier to review, and
-easier to roll back if a design assumption turns out wrong.
+Keep a PR scoped to one change. Add a regression test for a security fix, and
+explain which boundary the test proves. Do not weaken or skip a failing escape
+test to make CI pass. See [Testing](testing.md) for the checks maintainers run.

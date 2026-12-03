@@ -67,7 +67,7 @@ export default async function CategoryPage({
       <JsonLd data={collection} />
 
       <div className="px-6 pt-10 md:pt-14">
-        <div className="mx-auto max-w-[48rem]">
+        <div className="mx-auto max-w-[64rem]">
           <nav
             aria-label="Breadcrumb"
             className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-micro text-muted"
@@ -92,7 +92,7 @@ export default async function CategoryPage({
       />
 
       <div className="px-6 py-12 md:py-16">
-        <div className="mx-auto max-w-[48rem]">
+        <div className="mx-auto max-w-[64rem]">
           <div className="border-t border-hair">
             {articles.length === 0 ? (
               <p className="py-12 font-sans text-muted">
