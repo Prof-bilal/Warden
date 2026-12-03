@@ -223,7 +223,7 @@ func TestHTTPGetAllowAskSessionGrantAndRedirectBlock(t *testing.T) {
 	t.Setenv("CUSTOM_TOK", "custom-api-key-987654")
 	t.Setenv("EXTRA_TOK", "extra-redacted-secret")
 
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	var logs bytes.Buffer
 
@@ -373,7 +373,7 @@ func TestHTTPGetAllowAskSessionGrantAndRedirectBlock(t *testing.T) {
 }
 
 func TestOutsideFileNoFollowQuotasAndSessionGrantScope(t *testing.T) {
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	hostDir := t.TempDir()
 
@@ -482,7 +482,7 @@ func TestNPMPublishLifecycleTLSAndEOTP(t *testing.T) {
 	token := "npm_super_secret_publish_token_123"
 	t.Setenv("NPM_TOKEN", token)
 
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	hostDir := t.TempDir()
 
@@ -661,7 +661,7 @@ if [ "$code" != "200" ]; then exit 1; fi
 
 func TestCancelOnClientDisconnectQueueCapAndStreamEOF(t *testing.T) {
 	t.Setenv("TOK", "secret-token-value")
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	var logs bytes.Buffer
 
@@ -750,7 +750,7 @@ func TestLegacyProfileHandlerRequestProfileAndFailClosed(t *testing.T) {
 		}
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader("ok abc"))}, nil
 	})}
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	srv, err := Start(Config{
 		Profiles: map[string]policy.SecretProfile{
 			"ok":  {URL: "https://api.example.com/ok", Env: "LEGACY_TOK"},
@@ -826,7 +826,7 @@ func TestPublicIPAndOpenRegularNoFollowEdgeCases(t *testing.T) {
 
 func TestExecuteValidationWaitTimeoutDenyAndStreamEOF(t *testing.T) {
 	t.Setenv("TOK", "secret-token-value")
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	var logs bytes.Buffer
 
@@ -997,7 +997,7 @@ func TestTarballAndRegistryValidationEdgeCases(t *testing.T) {
 func TestTier1ConcurrencyQuotaDenyAndOTPPaths(t *testing.T) {
 	t.Setenv("TOK", "secret-token-value")
 	t.Setenv("NPM_TOKEN", "npm-secret-token-value")
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	hostDir := t.TempDir()
 	var logs bytes.Buffer
@@ -1121,7 +1121,7 @@ func TestConsoleStreamDisconnectOTPRejectAndErrorPaths(t *testing.T) {
 	t.Setenv("BAD_ENV", "line1\nline2")
 	t.Setenv("TOK", "secret-token-value")
 	t.Setenv("NPM_TOKEN", "npm-secret-token-value")
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	hostDir := t.TempDir()
 	var logs bytes.Buffer
@@ -1278,7 +1278,7 @@ func TestConsoleStreamDisconnectOTPRejectAndErrorPaths(t *testing.T) {
 
 func TestOTPRetryWithoutCurlAndTokenAuthPaths(t *testing.T) {
 	t.Setenv("NPM_TOKEN", "npm-secret-token-value")
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	stateDir := shortStateDir(t)
 	hostDir := t.TempDir()
 	var logs bytes.Buffer
@@ -1413,7 +1413,7 @@ func TestRemainingBrokerBranchesForCoverage(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", shortStateDir(t))
 	t.Setenv("NPM_TOKEN", "npm-secret-token-value")
 	t.Setenv("TOK", "secret-token-value")
-	sessionDir := t.TempDir()
+	sessionDir := shortStateDir(t)
 	hostDir := t.TempDir()
 	var logs bytes.Buffer
 
@@ -1619,6 +1619,7 @@ func TestExtraCoverageEdgeCases(t *testing.T) {
 
 	// Audit fail-closed on POST /v1/execute and invalid JSON decode.
 	stateDir := shortStateDir(t)
+	dir = shortStateDir(t)
 	h := Handler(Config{
 		Broker: &policy.Broker{
 			Recipes: map[string]policy.Recipe{
@@ -1644,7 +1645,7 @@ func TestExtraCoverageEdgeCases(t *testing.T) {
 
 func TestTarballDecompressedLimitAndStreamMethods(t *testing.T) {
 	t.Setenv("TOK", "secret-token-value")
-	dir := t.TempDir()
+	dir := shortStateDir(t)
 
 	// Create a gzipped tar with a single >256 MiB zero entry (compresses to ~250 KiB in ~50ms).
 	bigTar := filepath.Join(dir, "decompressed-bomb.tgz")
