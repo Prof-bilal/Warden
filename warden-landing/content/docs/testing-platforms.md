@@ -1,251 +1,151 @@
 # Cross-Platform MCP Testing
 
-Test the Warden MCP sandbox on Linux, macOS, and Windows using native backends or Docker.
+What Warden's backends were actually tested for in beta.12, what each one
+enforces, and how to reproduce the checks on your machine.
+
+Current CI results and the Linux proof harness are on [Test Proof](/testing).
+This page does not claim parity between platforms: coverage and enforcement
+differ, and some CI checks were skipped.
+
+## Beta.12 native results
+
+CI run of November 24, 2026 (`v0.2.0-beta.12`):
+
+| Platform | Backend | Result |
+|---|---|---|
+| Linux | BubbleWrap (`bwrap`) | Passed native containment and the sanitized workspace check. Docker and registry benchmarks skipped. |
+| macOS | Seatbelt (`sandbox-exec`) | Passed native containment, MCP gateway lifecycle, and Seatbelt integration. Registry benchmark skipped. |
+| Windows | AppContainer + WFP | Passed native containment. The WFP gateway smoke test was skipped because the hosted runner could not open an engine session. Registry benchmark skipped. |
+| Docker | Docker fallback (Linux x64) | Not run in beta.12. Last recorded pass: October 14, 2026, 8/8 proof checks on a Linux host. |
+
+Skipped is not the same as failed. See the
+[Test Proof](/testing) page for the exact jobs and the historical Linux harness.
+
+## Enforcement by backend
+
+| Capability | Linux (bwrap) | macOS (Seatbelt) | Windows (AppContainer) | Docker |
+|---|---|---|---|---|
+| Filesystem grants | Bind mounts | Seatbelt profile | AppContainer ACLs | Mounted paths |
+| Network grants | Egress proxy after DNS | Loopback proxy | WFP connect-time rules | No external route plus proxy |
+| Env allowlist | Rebuilt environment | Rebuilt environment | Rebuilt environment | Rebuilt environment |
+| Memory / timeout limits | Enforced: 25 ms sampling plus wall-clock timer | Backend-dependent — verify | Backend-dependent — verify | Backend-dependent — verify |
+| Audit | `strace` file and network events | Egress decisions | ETW file events, with blind spots | Proxy decisions |
+
+Two limits apply everywhere:
+
+- **No CPU throttling.** No backend throttles CPU or uses cgroups for resource
+  limits. A busy loop can still starve the host.
+- **Process tree only.** Limits cover the tracked child tree; a grandchild that
+  escapes via `fork()` + `exec()` can outlive them. Sampling also permits brief
+  memory overshoot.
+
+Because enforcement varies, run `warden doctor --prove` on the machine you
+deploy to instead of assuming a result from another platform. The
+[Security Review](security.md#known-limitations) lists the remaining gaps.
 
 ## Prerequisites
 
-| Platform | Backend | Required Tools |
-|----------|---------|---------------|
-| Linux | BubbleWrap (bwrap) | bwrap, strace for auditing |
-| macOS | Seatbelt (sandbox-exec) | Built into macOS 10.15+ |
-| Windows | AppContainer + WFP | Windows 10/11 Pro/Enterprise |
-| Any | Docker | Docker daemon |
+| Platform | Backend | Required tools |
+|---|---|---|
+| Linux | BubbleWrap | `bwrap`; `strace` for auditing |
+| macOS | Seatbelt | Built into macOS 10.15+ (deprecated by Apple) |
+| Windows | AppContainer + WFP | Windows 10/11 Pro or Enterprise |
+| Any | Docker | Docker daemon and `alpine:3.20` (or a Node image) |
 
-## Build All Platform Binaries
+## Reproduce the checks
 
-```bash
-cd warden-starter/warden
-make build-all
-```
-
-Creates:
-- `dist/warden-linux-amd64`
-- `dist/warden-linux-arm64`
-- `dist/warden-darwin-amd64`
-- `dist/warden-darwin-arm64`
-- `dist/warden-windows-amd64.exe`
-
-## Test Scripts
-
-Warden includes ready-to-use test scripts in `mcp-test/`:
-
-- `mcp-test/test-server.js` - Simple MCP server with filesystem tools
-- `test-policy.yaml` - Default policy for local testing
-- `test-docker-policy.yaml` - Docker-specific policy
-- `test-shell-mcp-policy.yaml` - Policy for shell MCP server
-- `test-network-blocked-policy.yaml` - Network blocking test
-- `test-data/` - Contains test files for filesystem operations
-
-## Testing on Each Platform
-
-### Linux (bwrap)
+### Linux
 
 ```bash
-# Install prerequisites
 sudo apt install bubblewrap strace
-
-# Run MCP server in sandbox
-./warden run --backend linux --policy test-policy.yaml
-
-# Test with Docker fallback
-./warden run --backend docker --policy test-docker-policy.yaml
+go build -o warden ./cmd/warden
+./warden doctor --prove
 ```
 
-### macOS (Seatbelt)
+### macOS
 
 ```bash
-# No installation needed (built into macOS)
-cd warden-starter/warden
-
-# Run MCP server with Seatbelt
-./warden run --backend seatbelt --policy test-policy.yaml
-
-# Test with Docker fallback
-./warden run --backend docker --policy test-docker-policy.yaml
+# No installation needed
+./warden doctor --prove
 ```
 
-### Windows (AppContainer)
+If Seatbelt is unavailable on your macOS version, use `--backend docker`.
+
+### Windows (PowerShell)
 
 ```powershell
-# Run MCP server with AppContainer
-.\warden-windows-amd64.exe run --backend windows --policy test-policy.yaml
-
-# Test with Docker fallback
-.\warden-windows-amd64.exe run --backend docker --policy test-docker-policy.yaml
+.\warden-windows-amd64.exe doctor --prove
 ```
 
-## Test Scenarios
-
-### 1. Basic Functionality
-
-Start any MCP server in a sandbox:
+### Docker fallback
 
 ```bash
-./warden run --backend BACKEND --policy POLICY_FILE -- COMMAND
+docker pull alpine:3.20
+WARDEN_DOCKER_IMAGE=node:20-alpine ./warden run --backend docker --policy policy.yaml
 ```
 
-Verify the server starts and responds to MCP requests.
+## Manual scenarios
 
-### 2. Filesystem Restriction Test
+Use the same policy on each backend, then record the observed result rather than
+assuming it matches Linux:
 
-Policy:
 ```yaml
 filesystem:
-  read:
-    - "/allowed/path"
-  write:
-    - "/allowed/path"
-```
-
-Tests:
-- Read files in `/allowed/path` - Succeeds
-- Read `/etc/shadow` - Blocked
-- Read `~/.ssh/id_rsa` - Blocked
-
-### 3. Network Restriction Test
-
-Policy:
-```yaml
+  read: ["./data"]
+  write: ["./data"]
 network:
-  allow:
-    - "api.github.com"
-```
-
-Tests:
-- Connect to `api.github.com` - Succeeds
-- Connect to `google.com` - Blocked
-- DNS resolution for blocked hosts - Fails
-
-### 4. Environment Variable Filtering
-
-Policy:
-```yaml
+  allow: ["api.github.com"]
 env:
-  allow:
-    - "HOME"
-    - "PATH"
-    - "GITHUB_TOKEN"
-```
-
-Tests:
-- `HOME`, `PATH`, `GITHUB_TOKEN` - Available
-- `AWS_SECRET_KEY` - Filtered out
-- `DATABASE_PASSWORD` - Filtered out
-
-### 5. Resource Limits
-
-Policy:
-```yaml
+  allow: ["HOME"]
 limits:
   memory_mb: 128
   timeout_s: 60
 ```
 
-Tests:
-- Process within limits - Runs normally
-- Memory exceeds 128MB - Process killed
-- Runs longer than 60s - Process terminated
+| Check | Expected |
+|---|---|
+| Read a file under `./data` | Success |
+| Read `/etc/shadow` or `~/.ssh/id_rsa` | Blocked |
+| HTTP to `api.github.com` | Success |
+| HTTP or DNS to an unlisted host | Blocked |
+| `HOME` visible; an unlisted variable absent | As allowed |
+| Memory or timeout breach (on a backend that enforces limits) | Process terminated |
 
-## Automated Test Commands
-
-### Run All Tests (Docker Backend)
-
-```bash
-cd warden-starter/warden
-
-# Test 1: Basic execution
-echo "=== Test 1: Basic execution ==="
-./warden run --backend docker --policy test-simple-policy.yaml
-
-# Test 2: MCP initialize
-echo "=== Test 2: MCP Initialize ==="
-echo '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2024-11-05","capabilities":{},"clientInfo":{"name":"test","version":"1.0"}}}' | \
-  ./warden run --backend docker --policy test-shell-mcp-policy.yaml
-
-# Test 3: List MCP tools
-echo "=== Test 3: List tools ==="
-echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{}}' | \
-  ./warden run --backend docker --policy test-shell-mcp-policy.yaml
-
-# Test 4: Read allowed file
-echo "=== Test 4: Read allowed file ==="
-echo '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"read_file","arguments":{"path":"/path/to/Warden/warden-starter/warden/test-app/file1.txt"}}}' | \
-  ./warden run --backend docker --policy test-shell-mcp-policy.yaml
-
-# Test 5: Network blocking
-echo "=== Test 5: Network blocking ==="
-./warden run --backend docker --policy test-network-blocked-policy.yaml
-```
-
-## Test Results Reference
-
-| Test | Linux (bwrap) | macOS (Seatbelt) | Windows | Docker |
-|------|--------------|-----------------|---------|--------|
-| Version check | Pass | Pass | Pass | Pass |
-| Basic execution | Pass | Pass | Pass | Pass |
-| MCP initialize | Pass | Pass | Pass | Pass |
-| Filesystem read | Pass | Pass | Pass | Pass |
-| Network block | Pass | Pass | Pass | Pass |
-| Resource limits | Pass | Pass | Pass | Pass |
-
-## Compatibility
-
-The compatibility matrix covers 18 MCP servers tested with Warden:
-
-- Pass (14): filesystem, github, slack, postgres, sqlite, brave-search, gdrive, git, memory, time, sequential-thinking, notion, linear, tavily
-- Conditional (2): fetch, kubernetes
-- Fail (2): docker, playwright
-
-See [compatibility.md](compatibility.md) for the full matrix.
+Run the backend tests with `go test ./internal/sandbox/... -count=1`, the Linux
+proof harness with `testdata/proof/run-proof.sh`, or `warden doctor --prove` for
+a single-machine check.
 
 ## Troubleshooting
 
-### "bwrap: command not found" (Linux)
-Install bubblewrap:
-```bash
-sudo apt install bubblewrap
-sudo dnf install bubblewrap
-sudo pacman -S bubblewrap
-```
+**`bwrap: command not found`** — install bubblewrap: `sudo apt install bubblewrap`
+(or `dnf` / `pacman`).
 
-### "sandbox-exec: Operation not permitted" (macOS)
-- Requires macOS 10.15 (Catalina) or later
-- Use Docker backend as fallback: `--backend docker`
+**`sandbox-exec: Operation not permitted`** — Seatbelt needs macOS 10.15+. Use
+`--backend docker` as a fallback.
 
-### "AppContainer not available" (Windows)
-- Requires Windows 10/11 Pro or Enterprise
-- Use Docker backend as fallback
+**`AppContainer not available`** — requires Windows 10/11 Pro or Enterprise. Use
+the Docker backend otherwise.
 
-### Docker backend errors
-```bash
-# Ensure Docker is running
-docker info
+**WFP gateway smoke test skipped** — the CI runner could not open a WFP engine
+session. Native containment still ran; rerun the gateway test on a normal
+Windows host if you need that coverage.
 
-# Pull the required image
-docker pull alpine:3.20
+**Docker errors** — confirm the daemon is running (`docker info`) and pull the
+image before the first run.
 
-# For Node.js MCP servers, use node image
-export WARDEN_DOCKER_IMAGE=node:20-alpine
-```
-
-## Audit Logging
-
-Warden logs all sandbox activity. Inspect logs:
+## Audit the run
 
 ```bash
-# Tail audit log
-./warden logs --follow
-
-# Show last 50 entries
-./warden logs --tail 50
-
-# View specific log file
-./warden logs --log /path/to/audit.jsonl
+./warden logs --follow          # tail live
+./warden logs --tail 50         # recent entries
+./warden logs --log audit.jsonl # a specific file
 ```
 
-Audit events include:
-- `file_access` - File read/write attempts
-- `network` - Connection attempts
-- `env` - Environment variable access
-- `limit` - Resource limit breaches
+Events include `file_access`, `network`, `env`, and `limit` breaches. Audit
+coverage differs by backend, as shown in the table above.
 
+## Next steps
+
+- [Test Proof](/testing) — the exact CI runs and Linux harness.
+- [Security Review](security.md) — gaps, blind spots, and threat model.
+- [Compatibility](compatibility.md) — server-level results, separate from backend tests.

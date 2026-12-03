@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     template: "%s | Warden",
   },
   description:
-    "Run local AI tools and MCP servers with explicit file, network, environment, and resource permissions using Warden's open-source sandbox.",
+    "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.",
   authors: [{ name: "Prof-bilal", url: "https://github.com/Prof-bilal" }],
   creator: "Prof-bilal",
   publisher: "Prof-bilal",
@@ -40,7 +40,7 @@ export const metadata: Metadata = {
     siteName: "Warden",
     title: "Warden | Permissions for Local AI Tools",
     description:
-      "Give local AI tools and MCP servers only the access they need. Open source, local, and fail-closed.",
+      "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.",
     images: [
       {
         url: "/og-image.png",
@@ -55,7 +55,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Warden | Permissions for Local AI Tools",
     description:
-      "Give local AI tools and MCP servers only the access they need.",
+      "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.",
     images: ["/og-image.png"],
     creator: "@Prof-bilal",
   },
@@ -140,7 +140,8 @@ export default function RootLayout({
         </a>
         <div className="site-announcement">
           <Link href="/v2">
-            <span>Warden 2.0</span> Explore the preview <span aria-hidden="true">→</span>
+            <span>Warden 2.0</span> Explore the beta.12 preview{" "}
+            <span aria-hidden="true">→</span>
           </Link>
         </div>
         <Nav />

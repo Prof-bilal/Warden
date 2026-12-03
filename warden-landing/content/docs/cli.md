@@ -1,145 +1,84 @@
 # Warden CLI Reference
 
-Every subcommand, flag, and exit behavior below matches the CLI source
-(`cmd/warden`). With no subcommand, `warden` prints usage and exits 1.
+Commands, flags, and exit codes below match `cmd/warden`. Running `warden` with
+no subcommand prints usage and exits 1. Run `warden help <command>` for the full
+flag list.
 
-## Commands you will use most
+## Commands by task
+
+| Task | Commands |
+|---|---|
+| Run and inspect | `run`, `trace`, `init`, `learn`, `doctor`, `logs`, `version`, `update`, `help` |
+| Policies | `grant`, `validate`, `migrate`, `policy-diff`, `report` |
+| MCP clients | `add`, `wrap`, `unwrap`, `clients`, `inventory`, `packs`, `hook` |
+| Gateway and proxy | `gateway`, `stop`, `proxy`, `connect`, `serve`, `mcp` |
+| Workspace | `agent` |
+| Packaging | `guard`, `k8s`, `creator` |
+
+The commands used most often:
 
 | Command | What it does |
 |---|---|
-| `warden doctor` | Checks whether this machine can run programs in the sandbox |
-| `warden run` | Runs a program inside the sandbox |
-| `warden learn` | Observes a Linux sandbox and reviews a starter policy |
-| `warden grant` | Reviews a single host or filesystem read grant |
-| `warden guard` | Reviews and installs an npm or PyPI release in a sandbox |
-| `warden trace -- <command>` | Runs a program once without the sandbox and records what it touches |
+| `warden run` | Runs a command inside the sandbox |
+| `warden doctor` | Checks whether this machine can enforce a sandbox |
+| `warden wrap` | Previews or applies a sandboxed launcher in a client config |
+| `warden trace -- <cmd>` | Records what a command touches, unsandboxed |
 | `warden init` | Writes a draft `policy.yaml` from a trace |
 | `warden logs` | Shows allowed and blocked accesses |
-| `warden agent --policy <file> -- <agent>` | Lets a coding agent work on a sanitized copy of your project ([guide](agent-workspace.md)) |
-| `warden wrap` | Previews and applies a policy wrapper to an existing local MCP client entry |
-
-## All commands
-
-| Command | What it does |
-|---|---|
-| `agent` | Edit a sanitized workspace with protected secret fields |
-| `init` | Create a policy from a trace |
-| `run` | Run an MCP server in the sandbox |
-| `trace` | Record access attempts for policy generation (unsandboxed) |
-| `logs` | Inspect the audit log |
-| `doctor` | Check sandbox readiness |
-| `grant` | Review and add a host or filesystem read grant |
-| `guard` | Review and install an npm package or PyPI wheel |
-| `hook` | Check or configure the advisory Claude Code hook |
-| `learn` | Observe a Linux sandbox and review a starter policy |
-| `migrate` | Preview or apply a version 2 policy migration |
-| `validate` | Check policy files without running a command |
-| `add` | Connect an MCP server to a client, sandboxed |
-| `wrap` / `unwrap` | Preview or apply a client launcher wrapper, and undo it |
-| `clients` | List supported client configuration adapters |
-| `inventory` | Inspect configured stdio connections and drift |
-| `packs` | Browse and generate policy packs |
-| `gateway` | Wrap servers registered in a gateway file |
-| `stop` | Stop managed gateway connections |
-| `proxy` | Run an MCP client proxy with filtering |
-| `connect` | Filter a sandboxed stdio MCP connection |
-| `serve` | Serve authenticated MCP over HTTP |
-| `mcp` | Expose Warden's tools to MCP clients over stdio |
-| `policy-diff` | Review policy changes before an upgrade |
-| `report` | Record and summarize local pilot events |
-| `k8s` | Generate container and Kubernetes manifests from a policy |
-| `creator` | Create and verify signed creator evidence |
-| `version` | Show the version |
-| `update` | Update Warden to the latest release |
-| `help` | Show help for a command, for example `warden help run` |
-
-Run `warden help <command>` for the flags of any command. The sections below cover the most common commands in detail.
+| `warden grant` | Reviews one host or filesystem read grant |
+| `warden guard` | Reviews and installs an npm or PyPI release in a sandbox |
+| `warden agent` | Lets a coding agent edit a sanitized copy of a project |
+| `warden learn` | Observes a Linux sandbox and reviews a starter policy |
 
 ## `warden run`
-
-Run a server under a policy. The sandbox backend is auto-detected (native
-first, Docker fallback, fail-closed when nothing is available).
-
-See the [zero-config quickstart](zero-config.md) for the reviewed Filesystem launcher.
 
 ```bash
 warden run [--policy <file>] [--backend auto|linux|seatbelt|windows|docker]
            [--dry-run] [--approve] [--approve-timeout <dur>] -- <command...>
 ```
 
+The backend is auto-detected: native first, Docker fallback, and fail-closed
+when neither is available.
+
 | Flag | Meaning |
 |---|---|
-| `--policy <file>` | Select a policy YAML file explicitly. Relative filesystem grants resolve against the policy file’s directory. |
-| `--dry-run` | Print the effective policy, its SHA-256, and the selected backend without launching the command. Use an explicit policy or a local `warden.yaml`. |
-| `--backend <name>` | Force a backend. Default `auto`. Aliases: `bwrap` → linux; `macos`, `darwin`, `sandbox-exec` → seatbelt; `appcontainer`, `lowbox` → windows. Unknown or unavailable backends fail closed. |
-| `--approve` | Interactive approval: prompt on first out-of-policy access instead of hard-failing. Network approvals apply live; filesystem approvals are saved to the policy and the server restarts. Requires a terminalfails closed without one. |
-| `--approve-timeout <dur>` | Per-prompt timeout (e.g. `30s`, `2m`). Zero waits indefinitely; expiry denies. Requires `--approve`. |
-| `-- <command...>` | Command to sandbox. Optional separatoreverything after the flags is the command anyway; `--` lets the command itself start with a flag-like token. |
+| `--policy <file>` | Use this policy. Relative grants resolve from the policy file's directory. |
+| `--dry-run` | Print the effective policy, its SHA-256, and the backend. Does not launch. |
+| `--backend <name>` | Force a backend. Aliases: `bwrap` → linux; `macos`, `darwin`, `sandbox-exec` → seatbelt; `appcontainer`, `lowbox` → windows. Unavailable backends fail closed. |
+| `--approve` | Prompt on the first out-of-policy access instead of failing. Network approvals apply live; filesystem approvals are saved to the policy and the server restarts. Requires a terminal. |
+| `--approve-timeout <dur>` | Per-prompt timeout (`30s`, `2m`). Zero waits indefinitely; expiry denies. Requires `--approve`. |
+| `-- <command...>` | Command to sandbox. The separator lets the command start with a flag-like token. |
 
-Warden checks the explicit policy, then `warden.yaml` in the working directory,
-then a reviewed pack for the exact artifact version. The bare Filesystem
-launcher selects the bundled version. For other commands, an interactive
-terminal can review a starter policy. Without a matching policy or a terminal,
-the command exits before launching.
+**Policy lookup:** the explicit `--policy`, then `warden.yaml` in the working
+directory, then a reviewed pack for the exact artifact version. With no matching
+policy and no interactive terminal, the command exits before launching.
 
-Command resolution: the CLI tail wins, otherwise the policy's `command:` is
-used, otherwise the run fails with a usage error. Bare executable names
-(`npx`, `uvx`, `node`) are resolved via `PATH` lookup and fail closed when
-unresolvable; prefer absolute paths in checked-in policies. Exit code: the
-sandboxed process's exit code, `1` on runtime failure, `2` on usage/policy
-errors.
+**Command resolution:** the CLI tail wins; otherwise the policy's `command:` is
+used; otherwise the run fails with a usage error. Bare names are resolved via
+`PATH` and fail closed when missing. Prefer absolute paths in checked-in
+policies.
 
-**Run output:** `warden run` never prints the large banner. It prioritizes
-runtime information. When stderr is a TTY (and `CI` is not set and
-`WARDEN_QUIET` is empty) it prints a compact pre-launch summary to stderr
-only (so MCP stdio is untouched):
+**Exit codes:** the sandboxed process's own exit code; `1` on runtime failure;
+`2` on usage or policy errors.
 
-```
-WARDEN
-──────────────────────────────────────
-Policy     policy.yaml
-Backend    linux
-Command    /usr/bin/node server.js
-
-Filesystem
-  ✓ /workspace/project (read)
-  ✗ everything else
-
-Network
-  ✓ api.github.com
-  ✗ everything else
-
-Environment
-  ✓ GITHUB_TOKEN
-  ✗ all unspecified variables
-
-──────────────────────────────────────
-✓ Sandbox active
-```
-
-Only information from the loaded policy is shown. No permissions are
-invented. In CI / piped / `WARDEN_QUIET=1` the summary is suppressed so
-`warden run` stays silent apart from the sandboxed process's own stdio.
-Security events are recorded to the audit log (`warden logs`) as structured
-`allowed`/`blocked` JSON; the CLI formats them as `✓ ALLOWED` / `✗ BLOCKED`
-when displayed (color reinforces but never replaces the text marker).
+When stderr is a TTY, `run` prints a compact summary of the loaded policy to
+stderr; MCP stdio stays untouched. In CI, piped output, or with
+`WARDEN_QUIET=1`, the summary is suppressed. The summary never invents grants.
 
 ## `warden trace`
 
-Run **unsandboxed** but instrumented; record every file/network access to the
-trace log for `init` to consume:
+Runs the command **unsandboxed** and records file and network access for `init`.
+Prints the trace path on stderr and exits with the command's code.
 
 ```bash
-warden trace -- <command...>
+warden trace -- node server.js
 ```
-
-Prints the trace file path on stderr on exit. Exits with the command's exit
-code.
 
 ## `warden init`
 
-Generate a conservative starter policy from a trace log. Never overwrites an
-existing file:
+Generates a conservative policy from a trace. Only successful observed accesses
+become grants; runtime paths such as `/usr` and `/proc` are omitted. Never
+overwrites an existing file.
 
 ```bash
 warden init [--log <file>] [--output <file>] [-- <command...>]
@@ -147,49 +86,43 @@ warden init [--log <file>] [--output <file>] [-- <command...>]
 
 | Flag | Meaning |
 |---|---|
-| `--log <file>` | Trace log to read. Default: the latest trace. |
-| `--output`, `-o <file>` | Where to write. Default `policy.yaml`. Refuses to overwrite. |
-| `-- <command...>` | Recorded into the generated policy's `command:` field. |
+| `--log <file>` | Trace to read. Default: the latest trace. |
+| `--output`, `-o <file>` | Output path. Default `policy.yaml`. |
+| `-- <command...>` | Recorded into the policy's `command:` field. |
 
-Only successful observed accesses become grants; blocked events never do;
-runtime paths (`/usr`, `/proc`, …) are omitted. Review and tighten the
-output before relying on it.
+Review the draft before relying on it.
 
 ## `warden logs`
-
-Inspect the persistent JSONL audit log
-(`${XDG_STATE_HOME:-~/.local/state}/warden/audit.jsonl`):
 
 ```bash
 warden logs [--log <file>] [--tail <n> | -n <n>] [--follow | -f]
 ```
 
-`--tail 0` prints nothing; `--follow` polls for appended events (survives
-truncation). Prints "no audit events recorded yet" when the log doesn't exist.
+Reads the JSONL audit log at
+`${XDG_STATE_HOME:-~/.local/state}/warden/audit.jsonl`. `--tail 0` prints
+nothing; `--follow` polls for appended events and survives truncation. Add
+`--explain` to identify a denied resource before granting it.
 
-## `warden learn`
-
-```bash
-warden learn --output ./warden.learned.yaml -- ./my-command
-```
-
-Run from the project directory on Linux. The observation uses a scratch home,
-views the project read-only with secret-file protection, and blocks egress.
-Review proposed file reads one at a time. Requested hosts appear in the report
-for separate review. On confirmation, Warden writes the policy, a report and
-the policy digest. Pass that digest to `warden run --policy-sha256`.
-
-## `warden guard`
+## `warden doctor`
 
 ```bash
-warden guard npm install is-number@7.0.0 --output ./reviewed-npm
-warden guard pip install idna==3.10 --output ./reviewed-wheel
+warden doctor
+warden doctor --prove
 ```
 
-Use `--strict` to block missing release metadata. A version 2 policy selected
-with `--policy <file>` can extend the cooldown or require strict checks.
-See the [Install Guard guide](install-guard.md) for configuration and review
-steps.
+`doctor` probes the real backends, `strace` on Linux, the egress proxy, and the
+policy engine, then prints `Status: READY` or `NOT READY` with the reason.
+
+`--prove` runs the enforcement check: allowed fixture reads and writes must
+succeed, while an SSH decoy read, outside write, network destination, and
+environment sentinel must be blocked. Linux and macOS also check a proxy denial;
+Windows uses a live loopback endpoint. Any failure exits 1.
+
+| Exit | Meaning |
+|---|---|
+| `0` | Ready |
+| `1` | NOT READY: backend or a required tool is missing |
+| `2` | Usage error |
 
 ## `warden grant`
 
@@ -198,162 +131,66 @@ warden grant host docs.example.org --policy warden.yaml
 warden grant path ./data/report.json --policy warden.yaml
 ```
 
-Warden previews one exact host or read grant and prompts for approval. Run
-`warden logs --tail 50 --explain` to identify a denied resource before editing
-the policy. [Some grants require direct policy review.](security.md)
+Previews one exact host or read grant and asks for approval. Some grants still
+require direct policy review; see [Security](security.md).
 
-## `warden doctor`
+## `warden learn`
 
-On Linux, macOS, and Windows, `warden doctor --prove` checks that the native
-sandbox allows its fixture reads and writes and blocks an SSH decoy, an outside
-write, a network destination, and an environment sentinel. Linux and macOS
-check a proxy denial for a reserved hostname. Windows uses a live host
-loopback endpoint and places the decoy outside the read grant. Any failure
-exits with status 1.
-
-Check that the host can actually enforce a sandbox. It probes the real
-backends (bubblewrap/Seatbelt/AppContainer/Docker), `strace` availability on
-Linux, the egress proxy, and the policy engine, and prints a
-security-oriented report:
+Linux only. Observes a command with a scratch home, the project read-only with
+secret-file protection, and egress blocked.
 
 ```bash
-warden doctor
+warden learn --output ./warden.learned.yaml -- ./my-command
 ```
 
-Example output (TTY):
+Review proposed file reads one at a time; requested hosts appear separately.
+On confirmation Warden writes the policy, a report, and the policy digest. Pass
+that digest to `warden run --policy-sha256`.
 
-```
-WARDEN DOCTOR
-
-Environment
-────────────────────────────────
-✓ Operating system        linux/amd64
-✓ Sandbox backend         linux
-✓ Namespace support       available (bwrap)
-✓ Network proxy           available (egress allowlist)
-✓ Policy engine           ready (YAML + validation)
-✓ Fail-closed             enabled (never runs unsandboxed)
-
-Security posture
-────────────────────────────────
-✓ Filesystem isolation    explicit paths only
-✓ Environment filtering   explicit vars only
-✓ Network policy          explicit hosts only
-✓ Fail-closed behavior    enforced
-
-Status: READY
-```
-
-When the backend is unavailable it prints `Status: NOT READY` in red,
-the underlying `RefuseToRun` reason, and `Warden fails closed when
-sandboxing is unavailable`. The exit code is machine-readable so scripts
-and CI can gate on it:
-
-- `0`ready to run
-- `1`NOT READY (sandbox backend or a required tool such as `strace` is missing)
-- `2`usage error (unexpected arguments)
-
-## `warden version`
-
-Print the stamped build version and exit 0. This stays script-friendly and
-never prints a banner:
+## `warden guard`
 
 ```bash
-warden version
-warden --version
+warden guard npm install is-number@7.0.0 --output ./reviewed-npm
+warden guard pip install idna==3.10 --output ./reviewed-wheel
 ```
 
-Single line `warden version <semver>` (or `dev` for unstamped builds).
-Release builds stamp the version at link time (the npm launcher downloads
-that exact version's binary); unstamped source builds report `dev`.
-Accepts `version`, `--version`, `-version`, and `-v`.
+Reviews and installs a release in a sandbox. `--strict` blocks missing release
+metadata. A version 2 policy can extend the cooldown or require strict checks.
+See [Review Package Installs](install-guard.md).
 
-## `warden add`
+## `warden add` (deprecated)
 
-Deprecated in the 2.0 preview. For new setups, use `warden run` to [start the reviewed Filesystem server](zero-config.md) or `warden wrap` to [connect an existing client entry](ecosystem-setup.md).
-
-Connect one MCP server to one MCP client in a single command, sandboxed behind
-Warden:
-
-```bash
-warden add slack to claude-desktop
-warden add notion to claude-desktop
-warden add @scope/mcp-server@1.2.3 to claude-code \
-    --allow-host api.example.com --allow-env SCOPE_KEY
-warden add --list-clients
-```
-
-The first argument is a catalog pack id (`warden packs list`) or any npm MCP
-package (`name[@version]`). `add` prepares the pinned npm release inside the
-sandbox (registry-only egress, install scripts disabled), generates a
-deny-by-default policy, and registers a wrapped launcher in the client's
-config after a preview + confirmation prompt.
-
-| Flag | Meaning |
-|---|---|
-| `to <client>` / `--client <id>` | Target client adapter: `claude-desktop`, `claude-code`, `cursor`, `codex`, `vscode`, `gemini`, `cline`, `cascade`, `generic`. |
-| `--name <name>` | Entry name in the client config (default: pack id / package name). |
-| `--scope project\|user` | Config scope (default `project`; `claude-desktop` defaults to `user`). |
-| `--config <file>` | Explicit configuration path. |
-| `--runtime <dir>` | Prepared runtime directory (default `~/.local/share/warden/runtimes/...`, honors `XDG_DATA_HOME`). |
-| `--data <dir>` | Data directory for packs that need one. |
-| `--policy <file>` | Use your own reviewed policy; its `command` becomes the upstream. |
-| `--allow-host <host>` | Generic npm servers: grant network egress (repeatable). |
-| `--allow-env <name>` | Generic npm servers: forward an env var name (repeatable). |
-| `--allow-read <path>` / `--allow-write <path>` | Generic npm servers: grant a read/write path (repeatable). |
-| `--backend <name>` | Sandbox backend (default `auto`). |
-| `--yes` | Apply without the confirmation prompt. |
-| `--dry-run` | Preview only; writes nothing, starts no process. |
-| `--list-clients` | Show every detected client config and its current entries (read-only; cannot be combined with other arguments). |
-
-Behavior: catalog packs use their reviewed pack grants; any other npm package
-gets a deny-by-default starter policy (no network, no env, no paths beyond
-the runtime) extended only by the `--allow-*` flags. Credentials are reported
-by **name only** and never written into config files. Before writing, `add`
-probes the real sandbox with an inert Warden process and refuses to modify
-the config if the backend is unavailable. Undo anytime with
-`warden unwrap --client <client> --server <entry>`. See `warden help add`.
+Deprecated in the 2.0 preview; it still works and emits a warning. For new
+setups use `warden run` for the reviewed Filesystem server or `warden wrap` to
+update an existing client entry. See [Migrate to 2.0](migration.md).
 
 ## `warden gateway`
 
-Wrap gateway-registered servers so the gateway launches each one sandboxed:
-
 ```bash
 warden gateway init --config <file> --policies <dir>
-# Per-server deny-by-default policies (<name>.yaml). Remote (SSE/HTTP)
-# servers are skippedno local process to sandbox. Never overwrites.
-
-warden gateway run --config <file> --policies <dir> --server <name> \
-    [--backend ...] [--approve] [--approve-timeout <dur>] -- [extra args...]
-# Run one registered stdio server sandboxed. Fails closed when the policy
-# is missing or the server is remote. Bare launcher names resolve via PATH.
-
-warden gateway wrap --config <file> --policies <dir> \
-    [--warden-bin <path>] [--backend <name>] [--output <file>]
-# Emit a gateway config whose stdio commands are prefixed with
-# 'warden run --policy ...'. Point the gateway at the wrapped file.
-
+warden gateway run --config <file> --policies <dir> --server <name> -- <args...>
+warden gateway wrap --config <file> --policies <dir> [--output <file>]
 warden gateway list --config <file> [--policies <dir>]
-# Show registered servers: stdio vs remote, and policy presence.
 ```
 
-Supported configs: Claude-style `mcpServers` JSON (Claude Desktop/Code,
-Cursor, VS Code `servers`, Docker MCP Gateway clients) and gateway YAML
-registries (`upstreams:` à la jonfairbanks/mcp-gateway, `backends:` à la
-MikkoParkkola/mcp-gateway).
+`init` writes one deny-by-default policy per local stdio server and never
+overwrites. Remote servers are skipped. `wrap` rewrites stdio commands to launch
+through `warden run --policy ...`. Supports Claude-style `mcpServers` JSON and
+the `upstreams` / `backends` YAML shapes.
 
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
-| `0` | Success (for `run`: the sandboxed process exited 0) |
-| other | For `run`/`trace`: the sandboxed/traced process's own exit code |
-| `1` | Runtime failure (backend unavailable, enforcement error, approval restarts exhausted) |
-| `2` | Usage or policy error (bad flags, unreadable/invalid policy, no command) |
+| `0` | Success |
+| other | For `run` and `trace`: the child process's exit code |
+| `1` | Runtime failure: backend unavailable, enforcement error, exhausted approval restarts |
+| `2` | Usage or policy error |
 
-## Terminal output
+## Terminal behavior
 
-- **Colors:** Set `NO_COLOR=1` to turn off colors. `TERM=dumb` also turns them off.
-- **ASCII only:** Set `WARDEN_NO_UNICODE=1` to replace the check marks with plain text.
-- **First-run welcome:** The first interactive run shows a short welcome. Set `WARDEN_NO_FIRST_RUN=1` to hide it. It is never shown in CI or for `warden run`.
-- **Refusing to run:** If no sandbox backend is available, `warden run` stops with an error and does not run the program. It never falls back to running it unsandboxed. See the [FAQ](faq.md#warden-run-refuses-to-start).
+- `NO_COLOR=1` or `TERM=dumb` disables color.
+- `WARDEN_NO_UNICODE=1` replaces check marks with plain text.
+- `WARDEN_NO_FIRST_RUN=1` hides the first-run welcome (never shown in CI or by `run`).
+- If no backend is available, `run` stops and never executes the program
+  unsandboxed. See [Troubleshooting](faq.md#warden-run-refuses-to-start).

@@ -1,33 +1,30 @@
 # Protect an AI coding agent
 
-`warden agent` gives a local coding tool a temporary, sanitized workspace.
-The agent can inspect and edit project files, while selected credentials stay
-hidden. Warden shows the proposed changes and asks you to approve them before
-anything is written back to the real project.
+`warden agent` gives a coding tool a temporary, sanitized copy of your project.
+The agent can inspect and edit files, but declared credentials stay hidden. You
+review the proposed changes before anything is written back.
 
-This is useful when an agent needs to fix code in a project that also contains
-API keys, deployment credentials, or other sensitive configuration.
+Use it when a project contains API keys, deployment credentials, or sensitive
+configuration that the agent should not see.
 
-## How it works
+## Workflow
 
-1. Warden copies the selected project into a temporary workspace.
+1. Warden copies the project into a temporary workspace.
 2. Selected environment values and file fields become opaque placeholders.
-3. The agent works inside that sanitized copy.
+3. The agent works inside that copy.
 4. Warden checks that protected placeholders were not changed or moved.
-5. You review the sanitized changes and type `apply` to update the host files.
+5. You review the diff and type `apply` to update the real files.
 
-If the agent exits unsuccessfully, the review is rejected, or validation fails,
-the host workspace is left unchanged.
+If the agent fails, the review is rejected, or validation fails, the host
+workspace is unchanged.
 
-The projection contains `.warden/NOTICE.md` and `.warden/manifest.json`. These
-tell the agent that values are hidden and list protected names without exposing
-their contents. Warden does not force an agent to read or follow the notice.
+The copy contains `.warden/NOTICE.md` and `.warden/manifest.json`, which list
+protected names without values. Warden cannot force an agent to read them.
 
-## Create a policy
+## Write a policy
 
-Keep the policy outside the project being edited. Paths in the filesystem grant
-and `agent.workspace` resolve relative to the policy file. Redaction paths
-resolve inside the workspace.
+Keep the policy outside the project. Filesystem grants and `agent.workspace`
+resolve from the policy file; redaction paths resolve inside the workspace.
 
 ```yaml
 filesystem:
@@ -53,68 +50,48 @@ agent:
         fields: [/credentials/api_key]
 ```
 
-The agent mode requires exactly one filesystem grant, and it must equal
-`agent.workspace`. Use a read grant for inspection-only sessions or a write
-grant when the agent needs to propose edits.
+Agent mode requires exactly one filesystem grant, and it must equal
+`agent.workspace`. Use `read` for inspection only, `write` when the agent should
+propose edits.
 
-## Run the agent
-
-Pass the agent command after `--`:
+## Run it
 
 ```sh
 warden agent --policy /path/to/policy.yaml -- claude
-```
-
-Other local coding tools work the same way:
-
-```sh
 warden agent --policy /path/to/policy.yaml -- codex
 warden agent --policy /path/to/policy.yaml -- opencode run "Inspect the project"
 ```
 
-The executable, its runtime dependencies, and its provider connection must be
-available under the policy. Network access is deny-by-default, so add only the
-provider hosts the session needs.
+The executable, its runtime, and its provider hosts must be available under the
+policy. Network is denied by default, so add only the provider hosts needed.
 
 ## Protected formats
 
-Warden supports these redaction formats:
+Warden supports `dotenv` variable names, `json` JSON Pointers such as
+`/credentials/api_key`, and exact object/table paths in `yaml` and `toml`.
 
-- `dotenv`, using variable names such as `DATABASE_URL`;
-- `json`, using exact JSON Pointer fields such as `/credentials/api_key`;
-- `yaml`, using exact object or table paths;
-- `toml`, using exact object or table paths.
-
-Selectors must exist and protected values must be non-empty strings. Arrays are
-not supported as selectors. There is no automatic secret scanner: declare each
-file field and environment name that needs protection.
-
-Unselected content remains visible. Copies of the same secret in another file
-need their own selector. Hard-denied files remain unavailable and are not
-silently replaced by a sanitized copy.
+Selectors must exist and hold non-empty strings; arrays cannot be selectors.
+There is no automatic secret scanner: declare each field and env name yourself.
+Unselected content stays visible, and a copy of the same secret in another file
+needs its own selector. Hard-denied files remain unavailable, not sanitized.
 
 ## Review and apply
 
-After the agent exits, Warden displays a sanitized before-and-after review.
-Protected values remain hidden in the review. Type `apply` only after checking
-the paths and edits:
+After the agent exits, Warden shows a sanitized diff and asks:
 
 ```text
 Apply the reviewed changes, preserving protected values?
 Type apply to continue.
 ```
 
-Warden checks the original files again before applying. Concurrent host edits,
-changed projections, placeholder tampering, parse errors, and unsafe file
-operations reject the apply. Protected values are restored from the original
-host files; Warden never replaces the original credential with a placeholder.
+Before applying, Warden re-checks the originals. Concurrent edits, changed
+projections, placeholder tampering, parse errors, and unsafe file operations
+reject the apply. Protected values are restored from the host originals.
 
 ## Fixed credential requests
 
-The agent must not execute arbitrary edited code with a real credential. For a
-small number of trusted HTTPS GET operations, a policy can define a fixed
-`secret_exec` profile. The URL, method, host, and credential are controlled by
-the policy and supervisor:
+A `secret_exec` profile lets the agent make a small, fixed HTTPS GET without
+receiving the credential. The policy controls the URL, method, host, and token:
 
 ```yaml
 network:
@@ -132,48 +109,34 @@ agent:
         env: GITHUB_TOKEN
 ```
 
-The human approves a profile before the session. Inside the workspace, the
-agent can request only the named profile:
-
-```sh
-warden agent exec --profile github-user
-```
-
-The agent cannot provide a different URL, request body, or credential. The
-destination must be an exact HTTPS host allowed by the network policy. Treat
-the chosen API as a trusted recipient and use a narrowly scoped token.
+The human approves the profile before the session; the agent can request only
+that name with `warden agent exec --profile github-user`. It cannot change the
+URL, body, or credential. Use a narrowly scoped token.
 
 ## Platform behavior and limits
 
-- Linux uses bubblewrap.
-- macOS uses Seatbelt.
-- Windows uses AppContainer with WFP when available.
-- Docker projection requests are refused for this agent workflow.
+- Linux uses bwrap; macOS uses Seatbelt; Windows uses AppContainer with WFP.
+- Docker projection is refused for this workflow.
 - Symlinks, hardlinks, special files, and unsafe workspace roots are refused.
-- Individual files are limited to 8 MiB and the workspace to 256 MiB.
-- New files in existing directories are supported.
-- File deletion and directory creation or rename are not applied.
+- Files are capped at 8 MiB; the workspace at 256 MiB.
+- New files in existing directories are supported; deletion, directory
+  creation, and rename are not applied.
 - Git metadata and existing `.warden` content are excluded.
-- A multi-file update is not crash-atomic, although failed later writes are
-  rolled back when possible.
-- Abrupt termination can leave sanitized temporary copies; original values are
+- Multi-file updates are not crash-atomic; later failed writes are rolled back
+  when possible.
+- Abrupt termination can leave sanitized temp copies, but original values are
   not deliberately written there.
 
-The agent workspace is a process and file boundary. It does not make an
-untrusted model trustworthy, and it does not protect files already exposed in
-the model context or through an unsandboxed IDE integration.
+This is a process and file boundary. It does not make an untrusted model
+trustworthy, and it cannot protect content already exposed in the model context
+or through an unsandboxed IDE integration.
 
-## Verify the feature
-
-Run the focused tests from the Warden source directory:
+## Verify
 
 ```sh
 go test ./internal/agentworkspace ./internal/policy
 ```
 
-The cross-platform tests cover sanitized projection, protected edits, review,
-apply, rollback, and unsafe file handling. Linux CI also runs the required
-native boundary test when `WARDEN_REQUIRE_AGENT_E2E=1` is enabled.
-
-Use fake credentials while testing. Never place a real production key in a
-fixture, screenshot, policy file, or agent prompt.
+Tests cover projection, protected edits, review, apply, rollback, and unsafe
+files. Linux CI also runs the native boundary test when
+`WARDEN_REQUIRE_AGENT_E2E=1`. Use fake credentials in every test.

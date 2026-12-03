@@ -3,14 +3,17 @@ import Link from "next/link";
 import { SITE_URL } from "@/lib/seo";
 import Hero from "@/components/Hero";
 import BoundaryExample from "@/components/BoundaryExample";
-import AgentWorkspace from "@/components/AgentWorkspace";
 import RunAnywhere from "@/components/RunAnywhere";
 import JsonLd from "@/components/JsonLd";
+import ProblemLedger from "@/components/ProblemLedger";
+import ProofTabs from "@/components/ProofTabs";
+import TrustStrip from "@/components/bp/TrustStrip";
+import HomeAnalytics from "@/components/HomeAnalytics";
 
 import "./home.css";
 
 const description =
-  "Use Warden to review npm and PyPI releases, sandbox local AI tools and MCP servers, and block changes to pinned MCP tool definitions.";
+  "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.";
 
 export const metadata: Metadata = {
   title: { absolute: "Warden | Permissions for Local AI Tools" },
@@ -42,31 +45,25 @@ export const metadata: Metadata = {
 const workflows = [
   {
     title: "Run a reviewed MCP server",
-    body: "On Linux, start the bundled Filesystem launcher with read-only access to a directory you choose.",
+    body: "On Linux, launch the bundled Filesystem server with read-only access to one directory you choose.",
     href: "/docs/zero-config",
     link: "Run the Filesystem quickstart",
+    recommended: true,
+  },
+  {
+    title: "Review a package before installing",
+    body: "Block a release that is too new, or whose install hooks you have not reviewed. Default cooldown: 48 hours.",
+    href: "/docs/install-guard",
+    link: "Open the Install Guard guide",
+    recommended: false,
   },
   {
     title: "Sandbox a local tool",
-    body: "Write a policy for the files, network destinations, and environment variables your command needs.",
+    body: "Write a policy for the files, hosts, and environment variables a command needs.",
     href: "/docs/quickstart",
     link: "Run a tool with a policy",
+    recommended: false,
   },
-  {
-    title: "Try Autopilot for an offline task",
-    body: "In the Linux preview, approve an installed tool and run it in a read-only workspace without writing YAML.",
-    href: "/docs/autopilot",
-    link: "Run the Autopilot quickstart",
-  },
-];
-
-const guardCommand = "warden guard npm install is-number@7.0.0 --output ./reviewed-npm --strict";
-
-const permissions = [
-  ["Filesystem", "Share specific paths for reading or writing and keep the rest of your files private."],
-  ["Network", "Allow the destinations a tool needs and block connections to other hosts."],
-  ["Environment", "Pass selected environment variables without exposing the whole shell."],
-  ["Runtime limits", "Set resource limits and timeouts for sandboxed processes."],
 ];
 
 export default function Home() {
@@ -96,6 +93,7 @@ export default function Home() {
       url: "https://github.com/Prof-bilal",
     },
     keywords: "MCP, sandbox, security, AI tooling, Model Context Protocol",
+    softwareVersion: "0.2.0-beta.12",
     screenshot: `${SITE_URL}/og-image.png`,
   };
 
@@ -119,12 +117,33 @@ export default function Home() {
       />
 
       <Hero />
+      <TrustStrip />
 
-      <section id="warden-2" className="home-section" aria-labelledby="warden-2-title">
-        <h2 id="warden-2-title" className="accent-heading">Start with the Warden 2.0 preview</h2>
+      <section id="problem" className="home-section" aria-labelledby="problem-title">
+        <h2 id="problem-title" className="accent-heading">The default is full trust.</h2>
+        <p className="home-intro">
+          An MCP server is a process, not a plugin. Install one and it inherits
+          the shell that launched it.
+        </p>
+        <ProblemLedger />
+        <div className="home-actions">
+          <Link href="/docs/quickstart">
+            Walk through your first policy <span aria-hidden="true">→</span>
+          </Link>
+          <Link href="/v2">What’s new in the 2.0 preview <span aria-hidden="true">→</span></Link>
+        </div>
+      </section>
+
+      <section id="start" className="home-section" aria-labelledby="start-title">
+        <h2 id="start-title" className="accent-heading">What you can do</h2>
+        <p className="home-intro">
+          Start with one reviewed path. Each keeps its first policy small enough to
+          read, and links to the full guide.
+        </p>
         <div className="home-grid home-workflows">
-          {workflows.map(({ title, body, href, link }) => (
+          {workflows.map(({ title, body, href, link, recommended }) => (
             <article key={href}>
+              {recommended && <p className="home-meta mb-2">Recommended</p>}
               <h3>{title}</h3>
               <p className="mt-2">{body}</p>
               <Link className="home-section-link" href={href}>
@@ -133,117 +152,51 @@ export default function Home() {
             </article>
           ))}
         </div>
-        <div className="home-actions">
-          <Link href="#install-guard">Review package installs <span aria-hidden="true">→</span></Link>
-          <Link href="/docs/mcp-tool-pins">Pin MCP tool definitions <span aria-hidden="true">→</span></Link>
-          <Link href="/v2">Explore the Warden 2.0 preview <span aria-hidden="true">→</span></Link>
-        </div>
-      </section>
-
-      <section id="install-guard" className="home-section home-workspace" aria-labelledby="install-guard-title">
-        <div>
-          <h2 id="install-guard-title" className="accent-heading">Review npm packages before installing</h2>
-          <p className="home-intro">
-            Install Guard checks the release age and looks for install hooks and native build
-            metadata. With <code>--strict</code>, missing age metadata blocks the install too.
-          </p>
-          <p className="home-intro">
-            Dependency scripts stay disabled. An exact <code>name@version</code> allowlist entry
-            can authorize a reviewed package’s hooks in a separate sandbox with network access denied.
-          </p>
-          <Link className="home-section-link" href="/docs/install-guard">
-            Read the Install Guard guide <span aria-hidden="true">→</span>
-          </Link>
-        </div>
-        <div className="home-terminal">
-          <div className="home-terminal-label">
-            <span>Install Guard</span>
-            <span>Strict npm example</span>
-          </div>
-          <pre><code>{guardCommand}</code></pre>
-          <div className="home-terminal-command">
-            <p className="mb-2 text-muted">Use a new output directory and a build that includes Install Guard.</p>
-            <Link href="/videos/warden-install-guard.mp4">
-              Watch a two-hour-old release get blocked <span aria-hidden="true">→</span>
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      <section id="autopilot" className="home-section" aria-labelledby="autopilot-title">
-        <h2 id="autopilot-title" className="accent-heading">Warden Autopilot preview</h2>
-        <p className="home-intro">
-          The Linux development preview detects project markers and installed tools.
-          Approve an installed program for a project and Warden generates a read-only,
-          offline policy without a YAML file. You choose when to run it and which arguments
-          to pass. Edit mode previews changes and asks again before applying them to the
-          original project.
-        </p>
-        <dl className="home-grid home-metrics">
-          <div><dt>Onboarding and native checks, each</dt><dd>5/5</dd></div>
-          <div><dt>Project detection</dt><dd>6.7 ms</dd></div>
-          <div><dt>Protected file read</dt><dd>79.5 ms</dd></div>
-        </dl>
         <p className="mt-4 text-sm text-muted">
-          Tested with a development build on Linux amd64 with a Ryzen 5 7430U on
-          November 24, 2026. Timings are medians of 10 fixture runs. The same read took
-          0.9 ms directly. Discovery ran no project scripts.
+          Also: <Link href="/docs/agent-workspace" className="underline underline-offset-4 hover:text-ink">keep credentials out of the agent workspace</Link>{" "}
+          or <Link href="/docs/autopilot" className="underline underline-offset-4 hover:text-ink">try Autopilot on Linux</Link>.
         </p>
-        <p className="home-intro">
-          Claude Code and the direct Codex binary passed offline version checks. The
-          Codex and OpenCode shell wrappers failed to launch, and the direct OpenCode
-          binary could not resolve a home directory. Cloud-backed coding sessions were
-          outside the benchmark.
-        </p>
-        <Link className="home-section-link" href="/docs/autopilot">
-          Try the Autopilot quickstart <span aria-hidden="true">→</span>
-        </Link>
-      </section>
-
-      <section id="how-it-works" className="home-section">
-        <h2 className="accent-heading">Define what tools can access</h2>
-        <p className="home-intro">
-          Local agents and MCP servers inherit the permissions of the user who starts them.
-          With Warden, you declare access in a policy and review decisions in the audit log.
-        </p>
-        <dl className="home-grid home-permissions">
-          {permissions.map(([name, detail]) => (
-            <div key={name}>
-              <dt>{name}</dt>
-              <dd>{detail}</dd>
-            </div>
-          ))}
-        </dl>
-        <Link className="home-section-link" href="/docs/quickstart">
-          Walk through your first policy <span aria-hidden="true">→</span>
-        </Link>
       </section>
 
       <BoundaryExample />
-      <AgentWorkspace />
 
-      <section className="home-section">
-        <h2 className="accent-heading">See how Warden is verified</h2>
+      <section id="proof" className="home-section" aria-labelledby="proof-title">
+        <h2 id="proof-title" className="accent-heading">Don’t trust the claim. Read the log.</h2>
         <p className="home-intro">
-          Warden publishes compatibility fixtures, sandbox proof harnesses, and platform
-          limitations. Verification maturity varies by operating system.
+          One policy goes in, and every allow and deny comes out as a JSONL
+          record. The policy and audit tabs show that format; Test result shows
+          the recorded Linux run. Coverage varies by backend, so the known gaps
+          are documented too.{" "}
+          <code>warden doctor --prove</code> runs the check on your own machine.
         </p>
-        <Link className="home-section-link" href="/testing">
-          Browse recorded test results <span aria-hidden="true">→</span>
-        </Link>
+        <ProofTabs />
+        <div className="home-actions">
+          <Link href="/testing">Browse the full run <span aria-hidden="true">→</span></Link>
+          <Link href="/docs/security">Read the security model <span aria-hidden="true">→</span></Link>
+        </div>
+
+        <RunAnywhere />
       </section>
 
-      <RunAnywhere />
-
-      <section id="how-to-use" className="home-section">
-        <h2 className="accent-heading">Start with one local tool</h2>
+      <section id="how-to-use" className="home-section" aria-labelledby="how-to-use-title">
+        <h2 id="how-to-use-title" className="accent-heading">
+          One command. One policy. A smaller blast radius.
+        </h2>
         <p className="home-intro">
-          Choose your client, install Warden, and give your tool only the access it needs.
+          Install Warden, choose your client, and give your first tool only the
+          access it needs. The sandbox refuses to run if it cannot enforce the policy.
         </p>
-        <Link className="home-section-link" href="/setup">
-          Find your setup guide <span aria-hidden="true">→</span>
-        </Link>
+        <div className="home-actions">
+          <Link href="/docs/install" className="site-cta home-cta">
+            Install Warden <span aria-hidden="true">→</span>
+          </Link>
+          <Link href="/setup">
+            Find your setup guide <span aria-hidden="true">→</span>
+          </Link>
+        </div>
       </section>
+
+      <HomeAnalytics />
     </main>
   );
 }

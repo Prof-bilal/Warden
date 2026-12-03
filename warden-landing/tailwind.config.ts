@@ -87,16 +87,11 @@ const config: Config = {
           "0%": { opacity: "0", transform: "translateY(-4px)" },
           "100%": { opacity: "1", transform: "none" },
         },
-        "bp-dash": {
-          "0%": { strokeDashoffset: "60" },
-          "100%": { strokeDashoffset: "0" },
-        },
       },
       animation: {
         "bp-sweep": "bp-sweep 6s linear infinite",
         "bp-node": "bp-node 2.4s ease-in-out infinite",
         "bp-log-in": "bp-log-in 0.4s ease-out both",
-        "bp-dash": "bp-dash 1.6s ease-out both",
       },
     },
   },

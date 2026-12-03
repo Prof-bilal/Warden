@@ -81,11 +81,11 @@ export default function CodePanel({
       <div className="flex items-center justify-between gap-3 border-b border-hair px-4 py-2.5">
         <span className="flex min-w-0 items-center gap-2">
           {label && (
-            <span className="font-mono text-[9px] uppercase tracking-micro text-offwhite/40">
+            <span className="font-mono text-[10px] uppercase tracking-micro text-offwhite/40">
               {label}
             </span>
           )}
-          <span className="truncate font-mono text-[10px] text-offwhite/45">{filename}</span>
+          <span className="truncate font-mono text-[11px] text-offwhite/45">{filename}</span>
         </span>
         <div className="flex shrink-0 items-center gap-2">
           {meta}
@@ -99,7 +99,7 @@ export default function CodePanel({
           </button>
         </div>
       </div>
-      <div className="flex-1 overflow-x-auto py-3 font-mono text-[10.5px] leading-[1.9]">
+      <div className="flex-1 overflow-x-auto py-3 font-mono text-[12px] leading-[1.8]">
         {lines.map((line, i) => (
           <div key={i} className="flex gap-3 px-4">
             <span className="w-4 shrink-0 select-none text-right text-offwhite/20">

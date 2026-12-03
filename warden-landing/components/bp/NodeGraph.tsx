@@ -58,8 +58,6 @@ export default function NodeGraph({
             strokeWidth="1"
             strokeDasharray="60"
             vectorEffect="non-scaling-stroke"
-            className="animate-bp-dash"
-            style={{ animationDelay: `${i * 0.1}s` }}
           />
         ))}
         {right.map((_, i) => (
@@ -74,8 +72,6 @@ export default function NodeGraph({
             strokeWidth="1"
             strokeDasharray="60"
             vectorEffect="non-scaling-stroke"
-            className="animate-bp-dash"
-            style={{ animationDelay: `${i * 0.1}s` }}
           />
         ))}
       </svg>
@@ -90,7 +86,7 @@ export default function NodeGraph({
         <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-acid/50 bg-acid/10 text-acid">
           <WardenMark size={20} />
         </span>
-        <span className="font-mono text-[9px] uppercase tracking-micro text-acid">
+        <span className="font-mono text-[10px] uppercase tracking-micro text-acid">
           {centerLabel}
         </span>
       </div>

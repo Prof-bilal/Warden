@@ -55,25 +55,25 @@ export default function WardenTwoPage() {
 
         <figure className="min-w-0">
           <video
-            aria-label="Warden 2.0 introduction"
+            aria-label="Warden 2.0 showcase"
             className="aspect-video w-full rounded-lg border border-hair bg-void"
             controls
             playsInline
             preload="metadata"
-            poster="/videos/warden-v2-intro-poster.jpg"
+            poster="/videos/warden-v2-showcase-poster.jpg"
           >
-            <source src="/videos/warden-v2-intro.mp4" type="video/mp4" />
+            <source src="/videos/warden-v2-showcase.mp4" type="video/mp4" />
           </video>
           <figcaption className="mt-3 text-xs text-paper">
             <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-              <span>70-second walkthrough · Linux fixtures</span>
-              <a href="/videos/warden-v2-intro.mp4" className="text-acid underline underline-offset-4">Open the MP4</a>
+              <span>64-second walkthrough · Linux runs</span>
+              <a href="/videos/warden-v2-showcase.mp4" className="text-acid underline underline-offset-4">Open the MP4</a>
             </div>
             <details className="mt-3">
               <summary className="w-fit cursor-pointer text-acid">Read the walkthrough</summary>
               <ol className="mt-2 list-decimal space-y-2 pl-5 leading-5">
                 <li>The bundled Filesystem server reads the shared file. An attempted write, outside read, and access to a protected environment file are blocked.</li>
-                <li>Install Guard refuses the two-hour-old npm fixture under the default 48-hour cooldown.</li>
+                <li>Install Guard refuses an npm release published 8h 51m ago under the default 48-hour cooldown.</li>
                 <li>The bridge lists the read tool on first discovery. After its description changes, the tool disappears, direct calls are denied, and a journal entry records the reason.</li>
                 <li>Run <code>warden migrate</code> to preview changes to existing policies and launchers.</li>
               </ol>
@@ -100,7 +100,7 @@ export default function WardenTwoPage() {
         <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm leading-6 text-acid underline underline-offset-4">
           <Link href="/docs/quickstart">Sandbox a local command</Link>
           <Link href="/docs/autopilot">Try offline Autopilot on Linux</Link>
-          <Link href="/#autopilot">See the Linux Autopilot benchmark</Link>
+          <Link href="/docs/autopilot">Read the Linux Autopilot benchmark</Link>
         </div>
       </section>
     </PageShell>

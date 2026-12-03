@@ -54,7 +54,7 @@ Yes. [`warden agent`](agent-workspace.md) gives the agent a temporary sanitized 
 
 ### I passed `HOME`, and now the program can read `~/.ssh`
 
-That comes from the policy, not from Warden. Passing `HOME` together with a `filesystem.read` grant that covers `~/.ssh`, or any parent of it, exposes your keys. Grant only the exact credential files the program needs, such as `./config/.pgpass` and not `~`. Read the [security review](security.md#5-credential-exposure) before you ship a policy that passes `HOME`.
+That comes from the policy, not from Warden. Passing `HOME` together with a `filesystem.read` grant that covers `~/.ssh`, or any parent of it, exposes your keys. Grant only the exact credential files the program needs, such as `./config/.pgpass` and not `~`. Read the [security review](security.md#threats-and-controls) before you ship a policy that passes `HOME`.
 
 ### `warden trace` recorded my secrets. Is that logged?
 
@@ -64,7 +64,7 @@ That comes from the policy, not from Warden. Passing `HOME` together with a `fil
 
 ### Wildcard hosts (`*.example.com`)
 
-A single leading wildcard is supported: `network.allow` accepts `*.example.com` to allow a subdomain pattern. See the [policy schema](schema.md). Arbitrary hosts, such as browser-style servers that need any site, are out of scope. Daemon sockets such as `/var/run/docker.sock` have no grant type and are [not supported](compatibility.md#failures-classified).
+A single leading wildcard is supported: `network.allow` accepts `*.example.com` to allow a subdomain pattern. See the [policy schema](schema.md). Arbitrary hosts, such as browser-style servers that need any site, are out of scope. Daemon sockets such as `/var/run/docker.sock` have no grant type and are [not supported](compatibility.md#why-the-non-passes-fail).
 
 ### "Will this work with my server?"
 

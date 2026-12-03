@@ -1,12 +1,11 @@
 # Manual policy quickstart
 
-Use this guide when you want to define the sandbox permissions yourself. For approved offline tasks on Linux, start with the [Autopilot quickstart](autopilot.md). To start the reviewed Filesystem MCP server without writing YAML, follow the [zero-config quickstart](zero-config.md).
+Use this when you want to define permissions yourself. For a no-YAML start, use
+[zero-config](zero-config.md); for approved offline tasks on Linux, see
+[Autopilot](autopilot.md).
 
-This example uses Linux and `/bin/cat`. You’ll write a small policy, run a program inside Warden, and inspect the audit log. For other platforms, start with the [platform setup and test commands](testing-platforms.md).
-
-**Before you start:** install Warden and make sure `warden doctor` says **READY** (see [Install](install.md)).
-
-You do not need to know YAML or sandboxing first. Each step says what it does and what you should see.
+This example uses Linux and `/bin/cat`. Install Warden and confirm
+`warden doctor` says **READY** first ([Install](install.md)).
 
 ## 1. Make a test folder
 
@@ -16,11 +15,11 @@ echo "hello from data" > data/notes.txt
 echo "top secret" > secret.txt
 ```
 
-You now have one file the sandbox will be allowed to read (`data/notes.txt`) and one it will not (`secret.txt`).
+`data/notes.txt` will be allowed; `secret.txt` will not.
 
 ## 2. Write a policy
 
-Save this as `policy.yaml`:
+Save as `policy.yaml`:
 
 ```yaml
 command: ["/bin/cat", "./data/notes.txt"]
@@ -33,49 +32,40 @@ env:
   allow: []
 ```
 
-What it says:
+`command` names the program. `filesystem.read` is the only visible folder. Empty
+network and env lists mean no network and no environment. Relative paths resolve
+from the policy file's directory.
 
-- `command`: the program to run. Here it is `cat`, which prints a file.
-- `filesystem.read`: the only folder the program can see.
-- `network.allow` and `env.allow`: empty, so the program gets no network access and no environment variables.
-
-Relative paths are resolved from the folder that contains the policy file.
-
-## 3. Run it in the sandbox
+## 3. Run it
 
 ```bash
 warden run --policy ./policy.yaml
 ```
 
-Expected output:
-
-```
+```text
 hello from data
 ```
 
-The file was readable because it is inside the granted folder.
+## 4. Watch the sandbox deny a file
 
-## 4. See what the sandbox blocks
-
-Now try to read the secret file. Change the `command` line in `policy.yaml` to:
+Change `command` to:
 
 ```yaml
 command: ["/bin/cat", "./secret.txt"]
 ```
 
-Run it again:
+Run again:
 
 ```bash
 warden run --policy ./policy.yaml
 ```
 
-Expected output:
-
-```
+```text
 cat: ./secret.txt: No such file or directory
 ```
 
-The file is not hidden behind a permission error. It does not exist inside the sandbox, because it is not in a granted folder. Change the command back to `./data/notes.txt` when you are done.
+The file is not merely permission-denied — it is not mounted inside the sandbox.
+Change the command back when done.
 
 ## 5. Check the audit log
 
@@ -83,12 +73,14 @@ The file is not hidden behind a permission error. It does not exist inside the s
 warden logs --tail 5
 ```
 
-Look for the file decision with `"allowed":false` in the Linux log. If a program needs a path you intended to share, review that path before changing the policy. [Audit coverage varies by backend](security.md).
+Look for the file decision with `"allowed":false`. Audit coverage depends on the
+backend ([Security](security.md)).
 
 ## Next steps
 
-- **Your own MCP server:** set `command` to how you normally start it, for example `["/usr/bin/node", "/path/to/server/index.js"]`. Use an absolute path to the server file. Add only the folders, hosts, and environment variables it needs. [Example policies](examples.md) has copy-paste starting points for common servers, and the [compatibility matrix](compatibility.md) lists tested servers.
-- **Not sure what a server needs?** `warden trace -- <command>` runs the program once without the sandbox and records what it touches. `warden init` then writes a draft policy from that recording. Treat the draft as a starting point. It may be missing grants, so review it and run `warden run` again to check.
-- **Coding agents:** see [Protect an AI agent](agent-workspace.md).
-- **Something failed:** see the [FAQ](faq.md).
-- **Field-by-field reference:** [Schema](schema.md). **All commands:** [CLI reference](cli.md).
+- **Your own server:** set `command` to its launch command, using an absolute
+  path, and add only the folders, hosts, and env names it needs.
+- **Unknown needs:** `warden trace -- <command>` records access, then `warden init`
+  writes a draft. Review it before use.
+- **Examples:** [tested policies](examples.md) and [compatibility](compatibility.md).
+- **Agents:** [Protect an AI coding agent](agent-workspace.md).
