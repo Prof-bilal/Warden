@@ -25,6 +25,28 @@ import (
 )
 
 func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
+	if os.Getenv("WARDEN_WIN_E2E_CHILD") == "1" {
+		raw, err := os.ReadFile(".env")
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "child read .env: %v\n", err)
+			os.Exit(2)
+		}
+		if !strings.Contains(string(raw), "__WARDEN_REDACTED_") || strings.Contains(string(raw), "npm_win_offline_secret") {
+			fmt.Fprintf(os.Stderr, "child .env not redacted: %q\n", string(raw))
+			os.Exit(3)
+		}
+		if err := os.WriteFile(filepath.Join(".warden", "NOTICE.md"), []byte("tamper"), 0o600); err == nil {
+			fmt.Fprintln(os.Stderr, "child unexpectedly wrote .warden/NOTICE.md")
+			os.Exit(4)
+		}
+		updated := strings.Replace(string(raw), "PUBLIC_KEY=hello", "PUBLIC_KEY=updated", 1)
+		if err := os.WriteFile(".env", []byte(updated), 0o600); err != nil {
+			fmt.Fprintf(os.Stderr, "child write .env: %v\n", err)
+			os.Exit(5)
+		}
+		os.Exit(0)
+	}
+
 	if !windowsbackend.Supported() {
 		t.Skip("AppContainer unavailable on this Windows host")
 	}
@@ -39,9 +61,11 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 	}
 
 	t.Setenv("NPM_TOKEN", "npm_win_offline_secret")
+	t.Setenv("WARDEN_WIN_E2E_CHILD", "1")
 	p := policy.Policy{
 		Version:    2,
 		Filesystem: policy.Filesystem{Write: []string{root}},
+		Env:        policy.Env{Allow: []string{"WARDEN_WIN_E2E_CHILD"}},
 		Agent: &policy.Agent{
 			Workspace: root,
 			Redaction: policy.Redaction{
@@ -62,30 +86,23 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 	}
 	defer session.Close()
 
-	// Offline unprivileged run: no broker or network allowlist, so AppContainer
-	// runs without WFP/Admin while enforcing denyWrite on .warden/NOTICE.md.
-	tamperCmd := []string{
-		`C:\Windows\System32\cmd.exe`, "/c",
-		`echo tamper>> .warden\NOTICE.md`,
-	}
-	tamperCode, err := windowsbackend.Run(tamperCmd, session.Policy)
+	exe, err := os.Executable()
 	if err != nil {
-		t.Fatalf("windowsbackend.Run (tamper check): %v", err)
+		t.Fatal(err)
 	}
-	if tamperCode == 0 {
-		t.Fatal("expected denyWrite ACL on .warden\\NOTICE.md to block write")
+	exe, err = filepath.EvalSymlinks(exe)
+	if err != nil {
+		t.Fatal(err)
 	}
 
-	editCmd := []string{
-		`C:\Windows\System32\cmd.exe`, "/c",
-		`C:\Windows\System32\findstr.exe /C:"__WARDEN_REDACTED_" .env && C:\Windows\System32\findstr.exe /V "PUBLIC_KEY=" .env > .env.tmp && echo PUBLIC_KEY=updated>> .env.tmp && type .env.tmp > .env`,
-	}
-	code, err := windowsbackend.Run(editCmd, session.Policy)
+	// Offline unprivileged run: no broker or network allowlist, so AppContainer
+	// runs without WFP/Admin while enforcing denyWrite on .warden/NOTICE.md.
+	code, err := windowsbackend.Run([]string{exe, "-test.run=^TestAgentOfflineUnprivilegedWindowsE2E$"}, session.Policy)
 	if err != nil {
-		t.Fatalf("windowsbackend.Run (edit .env): %v", err)
+		t.Fatalf("windowsbackend.Run: %v", err)
 	}
 	if code != 0 {
-		t.Fatalf("sandboxed edit cmd exited %d", code)
+		t.Fatalf("sandboxed child exited %d", code)
 	}
 
 	changes, err := session.Changes()
