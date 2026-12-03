@@ -35,8 +35,14 @@ func TestAgentBrokerSeatbeltE2E(t *testing.T) {
 	}
 
 	wardenBin := buildWarden(t)
-	root := t.TempDir()
-	hostDir := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	// Keep stateDir short so the operator Unix socket stays under macOS's 104-byte sun_path limit.
 	stateDir, err := os.MkdirTemp("/tmp", "wb-e2e-")
 	if err != nil {

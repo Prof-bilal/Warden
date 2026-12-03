@@ -29,7 +29,10 @@ func TestAgentOfflineUnprivilegedWindowsE2E(t *testing.T) {
 		t.Skip("AppContainer unavailable on this Windows host")
 	}
 
-	root := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	envFile := filepath.Join(root, ".env")
 	if err := os.WriteFile(envFile, []byte("NPM_TOKEN=npm_win_offline_secret\r\nPUBLIC_KEY=hello\r\n"), 0o600); err != nil {
 		t.Fatal(err)
@@ -101,8 +104,14 @@ func TestAgentBrokerWindowsE2E(t *testing.T) {
 	}
 
 	wardenBin := buildWarden(t)
-	root := t.TempDir()
-	hostDir := t.TempDir()
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hostDir, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
 	stateDir := t.TempDir()
 
 	outsideFile := filepath.Join(hostDir, "host-app.log")
