@@ -57,6 +57,20 @@ func (rt operatorTokenRoundTripper) RoundTrip(r *http.Request) (*http.Response, 
 	return rt.base.RoundTrip(r)
 }
 
+func writeMockNpm(t *testing.T, dir, name, unixBody, winBody string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	body := unixBody
+	if runtime.GOOS == "windows" {
+		path += ".cmd"
+		body = winBody
+	}
+	if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
 func newTestOperatorClient(t *testing.T, stateDir string) (*http.Client, string) {
 	t.Helper()
 	sessionsDir := filepath.Join(stateDir, "sessions")
@@ -1179,10 +1193,7 @@ func TestConsoleStreamDisconnectOTPRejectAndErrorPaths(t *testing.T) {
 			"pub_r": {Kind: "npm_publish", Risk: "ask", BearerEnv: "NPM_TOKEN", NetworkAllow: []string{policy.DefaultNPMRegistryURL}},
 		},
 	}
-	mockNpm := filepath.Join(hostDir, "npm-otp")
-	if err := os.WriteFile(mockNpm, []byte("#!/bin/sh\necho 'EOTP required'\nexit 1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	mockNpm := writeMockNpm(t, hostDir, "npm-otp", "#!/bin/sh\necho 'EOTP required'\nexit 1\n", "@echo off\r\necho EOTP required\r\nexit /b 1\r\n")
 	goodTgz := filepath.Join(sessionDir, "otp.tgz")
 	buildTarGz(t, goodTgz, []struct {
 		name string
@@ -1458,14 +1469,8 @@ func TestRemainingBrokerBranchesForCoverage(t *testing.T) {
 			"pub":   {Kind: "npm_publish", Risk: "ask", BearerEnv: "NPM_TOKEN", NetworkAllow: []string{policy.DefaultNPMRegistryURL}, TimeoutS: 5},
 		},
 	}
-	mockNpm := filepath.Join(hostDir, "npm-fail2")
-	if err := os.WriteFile(mockNpm, []byte("#!/bin/sh\necho 'EOTP required' >&2\nexit 1\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	mockNpmNoOTP := filepath.Join(hostDir, "npm-err2")
-	if err := os.WriteFile(mockNpmNoOTP, []byte("#!/bin/sh\necho 'registry failure' >&2\nexit 2\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
+	mockNpm := writeMockNpm(t, hostDir, "npm-fail2", "#!/bin/sh\necho 'EOTP required' >&2\nexit 1\n", "@echo off\r\necho EOTP required 1>&2\r\nexit /b 1\r\n")
+	mockNpmNoOTP := writeMockNpm(t, hostDir, "npm-err2", "#!/bin/sh\necho 'registry failure' >&2\nexit 2\n", "@echo off\r\necho registry failure 1>&2\r\nexit /b 2\r\n")
 
 	srv, err := Start(Config{
 		Broker:         b,
