@@ -1264,7 +1264,7 @@ func TestConsoleStreamDisconnectOTPRejectAndErrorPaths(t *testing.T) {
 	// Test Execute on broker-less Server (Broker == nil) returns 403.
 	srvNoBroker, err := Start(Config{
 		Profiles:   map[string]policy.SecretProfile{"p": {URL: "https://api.example.com/a", Env: "TOK"}},
-		SessionDir: t.TempDir(),
+		SessionDir: shortStateDir(t),
 		Logger:     audit.New(&logs),
 	})
 	if err != nil {
@@ -1500,7 +1500,7 @@ func TestRemainingBrokerBranchesForCoverage(t *testing.T) {
 	// Test non-OTP exit code 2 on npm_publish via a clean second server.
 	srv2, err := Start(Config{
 		Broker:     b,
-		SessionDir: t.TempDir(),
+		SessionDir: shortStateDir(t),
 		Workspace:  sessionDir,
 		StateDir:   shortStateDir(t),
 		Logger:     audit.New(&logs),

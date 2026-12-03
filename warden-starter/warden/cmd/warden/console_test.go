@@ -78,7 +78,7 @@ func TestDiscoverConsoleSessionsPrunesStaleAndAttachesLive(t *testing.T) {
 
 	// Start a real live broker session in the same stateDir.
 	t.Setenv("TOK", "secret-val-9999")
-	work := t.TempDir()
+	work := stateDir
 	var logs bytes.Buffer
 	srv, err := broker.Start(broker.Config{
 		Broker: &policy.Broker{
