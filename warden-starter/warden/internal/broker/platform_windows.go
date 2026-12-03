@@ -13,6 +13,8 @@ import (
 
 const npmGlobalNullConfig = "NUL"
 
+var npmHostEnvKeepNames = []string{"PATH", "SystemRoot", "ComSpec", "PATHEXT", "TEMP", "TMP"}
+
 func listenOperatorEndpoint(l *consoleLedger, meta *SessionMetadata) error {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

@@ -13,6 +13,8 @@ import (
 
 const npmGlobalNullConfig = "/dev/null"
 
+var npmHostEnvKeepNames = []string{"PATH"}
+
 func listenOperatorEndpoint(l *consoleLedger, meta *SessionMetadata) error {
 	sockPath := filepath.Join(l.sessionsDir, l.sessionID+".sock")
 	if len(sockPath) > maxUnixSunPathLen {

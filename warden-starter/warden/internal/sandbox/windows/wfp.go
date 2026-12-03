@@ -183,6 +183,12 @@ func fwpmResultError(call string, code uintptr) error {
 	return fmt.Errorf("WFP %s: code %#x", call, code)
 }
 
+// WFPSupported checks that all WFP procs and engine calls required by the
+// egress and loopback broker layers are functional on this host.
+func WFPSupported() error {
+	return wfpSupported()
+}
+
 // wfpSupported checks that all WFP procs required by the egress layer are
 // resolvable in the DLL initWFP() selected. This is a fail-closed gate: if
 // initWFP() couldn't find any host DLL for the API on this host, or any

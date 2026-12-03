@@ -187,15 +187,24 @@ Inside the sandbox, agents invoke `$WARDEN_EXEC_BIN agent exec`:
 * `warden agent exec --recipe <name> --tarball <pkg>.tgz` (two-stage `npm publish` with `--ignore-scripts` on the host)
 * `warden agent exec --read-file <alias-or-abs-path>` (delivers a `0444` scrubbed snapshot in `.warden/outside/<id>-<basename>`)
 
-On Windows, brokered `warden agent` sessions require an elevated Administrator
-terminal for WFP loopback filtering; run `warden console` in a matching elevated
-terminal so it can read the owner-protected session file in `audit.StateDir()/sessions/`.
+On Windows, offline `warden agent` sessions (workspace projection, redaction,
+and reviewed `apply` without `broker:` or `secret_exec:`) run unprivileged on
+standard user accounts using AppContainer + deny-write ACLs. Brokered
+`warden agent` sessions (`broker:` or `secret_exec:`) require an elevated
+Administrator terminal for WFP loopback filtering (failing closed otherwise);
+run `warden console` in a matching elevated terminal so it can read the
+owner-protected session file in `audit.StateDir()/sessions/` and authenticate
+over `127.0.0.1` with `X-Warden-Operator-Token`.
 
 ## Platform behavior and limits
 
-- Linux uses bubblewrap.
-- macOS uses Seatbelt.
-- Windows uses AppContainer with WFP when available.
+- Linux uses bubblewrap with Unix-socket broker (`SO_PEERCRED`) and read-only
+  bind mounts.
+- macOS uses Seatbelt (`sandbox-exec`) with Unix-socket broker
+  (`LOCAL_PEERCRED`) and `(deny file-write*)` overlays for `.warden/outside/`
+  and `.warden/NOTICE.md`.
+- Windows uses AppContainer with deny-write ACLs and `ReplaceFileW` apply;
+  brokered sessions add WFP loopback port allowlisting (`AllowPorts`).
 - Docker projection requests are refused for this agent workflow.
 - Symlinks, hardlinks, special files, and unsafe workspace roots are refused.
 - Individual files are limited to 8 MiB and the workspace to 256 MiB.
@@ -220,8 +229,11 @@ go test ./internal/agentworkspace ./internal/policy
 ```
 
 The cross-platform tests cover sanitized projection, protected edits, review,
-apply, rollback, and unsafe file handling. Linux CI also runs the required
-native boundary test when `WARDEN_REQUIRE_AGENT_E2E=1` is enabled.
+apply, rollback, and unsafe file handling. CI also runs the native boundary
+tests (`TestAgentBrokerBwrapE2E` on Linux with `WARDEN_REQUIRE_AGENT_E2E=1`,
+`TestAgentBrokerSeatbeltE2E` on macOS, and
+`TestAgentOfflineUnprivilegedWindowsE2E` / WFP-gated `TestAgentBrokerWindowsE2E`
+on Windows).
 
 Use fake credentials while testing. Never place a real production key in a
 fixture, screenshot, policy file, or agent prompt.

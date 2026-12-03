@@ -400,7 +400,7 @@ func (s *Server) runNPMPublishHost(ctx context.Context, promptID int, reqID, rec
 		npmBin = "npm"
 	}
 
-	env := buildCleanHostEnv([]string{"PATH", "SystemRoot"}, s.cfg.NpmExtraEnv)
+	env := buildCleanHostEnv(npmHostEnvKeepNames, s.cfg.NpmExtraEnv)
 	env = append(env,
 		"HOME="+homeDir,
 		"USERPROFILE="+homeDir,

@@ -135,7 +135,7 @@ func cmdAutopilot(args []string) (int, error) {
 	if err := recordAutopilot("launch", e); err != nil {
 		return 1, err
 	}
-	return runLinuxAgent(p, append(p.Command, tail...))
+	return runAgent(p, "", append(p.Command, tail...), "linux", 0)
 }
 
 func approveAutopilot(args []string, project autopilot.Project, state *os.Root, stateDir string) error {

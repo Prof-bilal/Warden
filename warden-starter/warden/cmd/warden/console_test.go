@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -123,4 +126,91 @@ func TestDiscoverConsoleSessionsPrunesStaleAndAttachesLive(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	_ = runConsoleSession(ctx, sessions[0], strings.NewReader(""), &out, &out)
+}
+
+func TestConsoleTCPOperatorTokenAuth(t *testing.T) {
+	const wantToken = "op-secret-token-1234"
+	var decided atomic.Bool
+
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/operator/v1/stream", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Warden-Operator-Token") != wantToken {
+			http.Error(w, "unauthorized operator", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-ndjson")
+		_ = json.NewEncoder(w).Encode(broker.OperatorFrame{
+			Type:     "prompt",
+			PromptID: 1,
+			Kind:     "http_get",
+			Recipe:   "fetch",
+			Summary:  "GET https://api.example.com",
+		})
+		if fl, ok := w.(http.Flusher); ok {
+			fl.Flush()
+		}
+		<-r.Context().Done()
+	})
+	mux.HandleFunc("/operator/v1/decide", func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("X-Warden-Operator-Token") != wantToken {
+			http.Error(w, "unauthorized operator", http.StatusUnauthorized)
+			return
+		}
+		var dec broker.OperatorDecision
+		if err := json.NewDecoder(r.Body).Decode(&dec); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		if dec.PromptID == 1 && dec.Decision == "allow_once" {
+			decided.Store(true)
+		}
+		w.WriteHeader(http.StatusOK)
+	})
+
+	srv := &http.Server{Handler: mux}
+	go func() { _ = srv.Serve(ln) }()
+	defer srv.Close()
+
+	liveMeta := broker.SessionMetadata{
+		SessionID:     "win-tcp-1",
+		PID:           os.Getpid(),
+		Port:          port,
+		OperatorToken: wantToken,
+		Workspace:     `C:\work\proj`,
+	}
+	if !probeConsoleEndpoint(liveMeta, "") {
+		t.Fatal("probeConsoleEndpoint returned false for live loopback TCP port")
+	}
+
+	// Missing and mismatched tokens must be rejected with HTTP 401.
+	for _, badTok := range []string{"", "wrong-token"} {
+		badMeta := liveMeta
+		badMeta.OperatorToken = badTok
+		var out bytes.Buffer
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		err := runConsoleSession(ctx, consoleSession{meta: badMeta}, strings.NewReader(""), &out, &out)
+		cancel()
+		if err == nil || !strings.Contains(err.Error(), "HTTP 401") {
+			t.Fatalf("token %q: expected HTTP 401 rejection, got %v", badTok, err)
+		}
+	}
+
+	// Matching token attaches, receives prompt, and sends decision with X-Warden-Operator-Token.
+	var out, errOut bytes.Buffer
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	_ = runConsoleSession(ctx, consoleSession{meta: liveMeta}, strings.NewReader("1 y\n"), &out, &errOut)
+	if !strings.Contains(out.String(), "Attached to Warden session win-tcp-1") {
+		t.Fatalf("missing attached banner: %q", out.String())
+	}
+	if !decided.Load() {
+		t.Fatalf("expected decision to be accepted with valid operator token; errOut=%q", errOut.String())
+	}
 }

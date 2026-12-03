@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/warden-sandbox/warden/internal/agentworkspace"
 	"github.com/warden-sandbox/warden/internal/audit"
@@ -55,6 +56,11 @@ func cmdAgent(args []string) (int, error) {
 	if err != nil {
 		return 2, err
 	}
+	return runAgent(p, absPolicyPath, cmd, wantBackend, *waitForConsole)
+}
+
+func runAgent(p policy.Policy, absPolicyPath string, cmd []string, wantBackend string, waitForConsole time.Duration) (int, error) {
+	var err error
 	cmd, err = policy.ResolveExecutable(cmd)
 	if err != nil {
 		return 2, err
@@ -83,24 +89,25 @@ func cmdAgent(args []string) (int, error) {
 		return 1, err
 	}
 
-	var tty *os.File
+	var ttyIn io.ReadCloser
+	var ttyOut io.Writer
 	var ttyReader *bufio.Reader
 	defer func() {
-		if tty != nil {
-			tty.Close()
+		if ttyIn != nil {
+			_ = ttyIn.Close()
 		}
 	}()
 	approve := func(prompt, answer string) bool {
-		if tty == nil {
-			tty, _ = openAgentTTY()
-			if tty != nil {
-				ttyReader = bufio.NewReader(tty)
+		if ttyIn == nil {
+			ttyIn, ttyOut, _ = openAgentTTY()
+			if ttyIn != nil {
+				ttyReader = bufio.NewReader(ttyIn)
 			}
 		}
-		if tty == nil || ttyReader == nil {
+		if ttyIn == nil || ttyOut == nil || ttyReader == nil {
 			return false
 		}
-		fmt.Fprintln(tty, prompt)
+		fmt.Fprintln(ttyOut, prompt)
 		line, readErr := ttyReader.ReadString('\n')
 		return readErr == nil && strings.TrimSpace(line) == answer
 	}
@@ -108,13 +115,13 @@ func cmdAgent(args []string) (int, error) {
 	profiles := map[string]policy.SecretProfile{}
 	if len(p.Agent.SecretExec.Profiles) > 0 {
 		// Legacy SecretExec requires an interactive controlling terminal before launch.
-		if tty == nil {
+		if ttyIn == nil {
 			var ttyErr error
-			tty, ttyErr = openAgentTTY()
+			ttyIn, ttyOut, ttyErr = openAgentTTY()
 			if ttyErr != nil {
 				return 1, fmt.Errorf("agent review requires a controlling terminal: %w", ttyErr)
 			}
-			ttyReader = bufio.NewReader(tty)
+			ttyReader = bufio.NewReader(ttyIn)
 		}
 		names := make([]string, 0, len(p.Agent.SecretExec.Profiles))
 		for name := range p.Agent.SecretExec.Profiles {
@@ -133,34 +140,40 @@ func cmdAgent(args []string) (int, error) {
 		}
 	}
 
-	extraSecrets := collectRedactionSecrets(p, session)
-	if p.Broker != nil && p.Limits.TimeoutS > 0 && brokerHasAskRules(p.Broker) {
-		fmt.Fprintf(os.Stderr, "Warden warning: broker policy has interactive ask rules while limits.timeout_s is %ds; consider limits.timeout_s: 0 for interactive sessions.\n", p.Limits.TimeoutS)
-	}
+	needBroker := p.Broker != nil || len(p.Agent.SecretExec.Profiles) > 0
+	var srv *broker.Server
+	var brokerEndpoint string
+	if needBroker {
+		extraSecrets := collectRedactionSecrets(p, session)
+		if p.Broker != nil && p.Limits.TimeoutS > 0 && brokerHasAskRules(p.Broker) {
+			fmt.Fprintf(os.Stderr, "Warden warning: broker policy has interactive ask rules while limits.timeout_s is %ds; consider limits.timeout_s: 0 for interactive sessions.\n", p.Limits.TimeoutS)
+		}
 
-	srv, err := broker.Start(broker.Config{
-		Broker:         p.Broker,
-		Profiles:       profiles,
-		ExtraSecrets:   extraSecrets,
-		SessionDir:     session.Dir,
-		Workspace:      p.Agent.Workspace,
-		PolicyPath:     absPolicyPath,
-		Logger:         logger,
-		WaitForConsole: *waitForConsole,
-		HasUnappliedChanges: func() (bool, error) {
-			changes, cerr := session.Changes()
-			if cerr != nil {
-				return false, cerr
-			}
-			return len(changes) > 0, nil
-		},
-	})
-	if err != nil {
-		return 1, err
-	}
-	defer srv.Close()
+		srv, err = broker.Start(broker.Config{
+			Broker:         p.Broker,
+			Profiles:       profiles,
+			ExtraSecrets:   extraSecrets,
+			SessionDir:     session.Dir,
+			Workspace:      p.Agent.Workspace,
+			PolicyPath:     absPolicyPath,
+			Logger:         logger,
+			WaitForConsole: waitForConsole,
+			HasUnappliedChanges: func() (bool, error) {
+				changes, cerr := session.Changes()
+				if cerr != nil {
+					return false, cerr
+				}
+				return len(changes) > 0, nil
+			},
+		})
+		if err != nil {
+			return 1, err
+		}
+		defer srv.Close()
 
-	session.Policy.AgentSocket = srv.Endpoint()
+		brokerEndpoint = srv.Endpoint()
+		session.Policy.AgentSocket = brokerEndpoint
+	}
 	if runtime.GOOS != "linux" {
 		execBinHost, err := evalExecutablePath()
 		if err != nil {
@@ -208,7 +221,9 @@ func cmdAgent(args []string) (int, error) {
 		}
 	}
 	set("WARDEN_AGENT_NOTICE", filepath.Join(session.Dir, ".warden", "NOTICE.md"))
-	set("WARDEN_AGENT_SOCKET", srv.Endpoint())
+	if brokerEndpoint != "" {
+		set("WARDEN_AGENT_SOCKET", brokerEndpoint)
+	}
 	set("WARDEN_EXEC_BIN", execBinChild)
 
 	oldCwd, err := os.Getwd()
@@ -221,7 +236,9 @@ func cmdAgent(args []string) (int, error) {
 	defer os.Chdir(oldCwd)
 	fmt.Fprintln(os.Stderr, "Warden: declared secrets are hidden. Read .warden/NOTICE.md. Host changes require review after exit.")
 	code, err := sandbox.Run(cmd, session.Policy, wantBackend)
-	_ = srv.Close()
+	if srv != nil {
+		_ = srv.Close()
+	}
 	if err != nil {
 		return code, err
 	}

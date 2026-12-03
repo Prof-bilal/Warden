@@ -287,10 +287,16 @@ jobs:
           $env:WARDEN_BIN = "$env:RUNNER_TEMP/warden-native.exe"
           node testdata/ecosystem/smoke-native-gateway.mjs
           if ($LASTEXITCODE -ne 0) { throw "native gateway regression failed" }
+          $env:WARDEN_REQUIRE_AGENT_E2E = "1"
+          go test -v -count=1 ./cmd/warden -run '^TestAgentBrokerWindowsE2E$'
+          if ($LASTEXITCODE -ne 0) { throw "Windows broker E2E failed" }
 
       - name: Sanitized agent workspace projection and apply
         shell: pwsh
         run: go test -v -count=1 ./internal/agentworkspace
+      - name: Unprivileged Windows agent workspace E2E
+        shell: pwsh
+        run: go test -v -count=1 ./cmd/warden -run '^TestAgentOfflineUnprivilegedWindowsE2E$'
       - name: End-to-end benchmark
         shell: pwsh
         run: $env:WARDEN_BENCH_HOST_HOME=$env:USERPROFILE; $env:WARDEN_BENCH_HOST_TEMP=$env:TEMP; node testdata/ecosystem/benchmark.mjs --suite $env:WARDEN_BENCHMARK_SUITE --repeat $env:WARDEN_BENCHMARK_REPEAT --output "$env:RUNNER_TEMP/warden-bench"
@@ -395,6 +401,20 @@ jobs:
           fi
       - name: Sanitized agent workspace projection and apply
         run: go test -v -count=1 ./internal/agentworkspace
+      - name: Seatbelt agent broker E2E (must actually run)
+        shell: bash
+        env:
+          WARDEN_REQUIRE_AGENT_E2E: "1"
+        run: |
+          go test -v -count=1 ./cmd/warden -run '^TestAgentBrokerSeatbeltE2E$' 2>&1 | tee macos-agent-e2e.log
+          if grep -q '^--- SKIP:' macos-agent-e2e.log; then
+            echo "TestAgentBrokerSeatbeltE2E skipped on macos-15"
+            exit 1
+          fi
+          if ! grep -q '^--- PASS: TestAgentBrokerSeatbeltE2E' macos-agent-e2e.log; then
+            echo "TestAgentBrokerSeatbeltE2E did not pass"
+            exit 1
+          fi
       - name: End-to-end benchmark
         run: WARDEN_BENCH_HOST_HOME="$HOME" WARDEN_BENCH_HOST_TEMP="${TMPDIR:-/tmp}" node testdata/ecosystem/benchmark.mjs --suite "$WARDEN_BENCHMARK_SUITE" --repeat "$WARDEN_BENCHMARK_REPEAT" --output "$RUNNER_TEMP/warden-bench"
       - uses: actions/setup-python@v5
