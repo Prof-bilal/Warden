@@ -57,7 +57,7 @@ func (rt operatorTokenRoundTripper) RoundTrip(r *http.Request) (*http.Response, 
 	return rt.base.RoundTrip(r)
 }
 
-func attachTestConsole(t *testing.T, stateDir string) (*http.Client, string, <-chan OperatorFrame) {
+func newTestOperatorClient(t *testing.T, stateDir string) (*http.Client, string) {
 	t.Helper()
 	sessionsDir := filepath.Join(stateDir, "sessions")
 	entries, err := os.ReadDir(sessionsDir)
@@ -96,7 +96,12 @@ func attachTestConsole(t *testing.T, stateDir string) (*http.Client, string, <-c
 		},
 	}
 	t.Cleanup(transport.CloseIdleConnections)
-	client := &http.Client{Transport: operatorTokenRoundTripper{base: transport, token: meta.OperatorToken}}
+	return &http.Client{Transport: operatorTokenRoundTripper{base: transport, token: meta.OperatorToken}}, sockPath
+}
+
+func attachTestConsole(t *testing.T, stateDir string) (*http.Client, string, <-chan OperatorFrame) {
+	t.Helper()
+	client, sockPath := newTestOperatorClient(t, stateDir)
 
 	req, err := http.NewRequest(http.MethodGet, "http://operator/operator/v1/stream", nil)
 	if err != nil {
@@ -1210,22 +1215,7 @@ func TestConsoleStreamDisconnectOTPRejectAndErrorPaths(t *testing.T) {
 	}
 
 	// Open stream with cancellable context so we exercise stream EOF cleanup + re-attach.
-	sessionsDir := filepath.Join(stateDir, "sessions")
-	entries, _ := os.ReadDir(sessionsDir)
-	var sockPath string
-	for _, e := range entries {
-		if strings.HasSuffix(e.Name(), ".sock") {
-			sockPath = filepath.Join(sessionsDir, e.Name())
-		}
-	}
-	transport := &http.Transport{
-		Proxy: nil,
-		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", sockPath)
-		},
-	}
-	defer transport.CloseIdleConnections()
-	opClient := &http.Client{Transport: transport}
+	opClient, _ := newTestOperatorClient(t, stateDir)
 
 	sctx, scancel := context.WithCancel(context.Background())
 	sreq, _ := http.NewRequestWithContext(sctx, http.MethodGet, "http://operator/operator/v1/stream", nil)
@@ -1305,7 +1295,7 @@ func TestOTPRetryWithoutCurlAndTokenAuthPaths(t *testing.T) {
 	hostDir := t.TempDir()
 	var logs bytes.Buffer
 
-	// Pure POSIX sh mock-npm: fails with EOTP when --otp= is absent, succeeds when --otp=654321.
+	// Mock npm: fails with EOTP when --otp= is absent, succeeds when --otp=654321.
 	mockNpm := filepath.Join(hostDir, "mock-npm-pure")
 	marker := filepath.Join(hostDir, "attempts")
 	script := fmt.Sprintf(`#!/bin/sh
@@ -1326,6 +1316,27 @@ if [ "$otp" = "654321" ]; then
 fi
 exit 2
 `, marker)
+	if runtime.GOOS == "windows" {
+		mockNpm += ".cmd"
+		script = fmt.Sprintf(`@echo off
+echo attempt>> "%s"
+if defined NPM_TOKEN (
+  echo NPM_TOKEN leaked
+  exit /b 9
+)
+echo %%* | findstr /C:"--otp=654321" >nul
+if not errorlevel 1 (
+  echo ok npm-secret-token-value
+  exit /b 0
+)
+echo %%* | findstr /C:"--otp=" >nul
+if errorlevel 1 (
+  echo npm error code EOTP 1>&2
+  exit /b 1
+)
+exit /b 2
+`, marker)
+	}
 	if err := os.WriteFile(mockNpm, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
