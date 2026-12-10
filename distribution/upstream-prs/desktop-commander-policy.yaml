@@ -1,0 +1,20 @@
+# Linux-only smoke-test policy. Adapt paths and grants for the host and use case.
+filesystem:
+  read:
+    - /bin
+    - /tmp/warden-pr-desktop-runtime
+    - /usr
+    - /lib
+    - /lib64
+    - /etc/ssl/certs
+  write:
+    - /tmp/warden-pr-home
+network:
+  allow: []
+env:
+  allow:
+    - HOME
+    - PATH
+    - TMPDIR
+limits:
+  timeout_s: 60

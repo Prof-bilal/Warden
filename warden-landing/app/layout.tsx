@@ -11,7 +11,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Warden | Permissions for Local AI Tools",
+    default: "Warden Sandbox CLI for MCP Servers & AI Agents",
     template: "%s | Warden",
   },
   description:
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     locale: "en_US",
     url: SITE_URL,
     siteName: "Warden",
-    title: "Warden | Permissions for Local AI Tools",
+    title: "Warden Sandbox CLI for MCP Servers & AI Agents",
     description:
       "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.",
     images: [
@@ -53,7 +53,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Warden | Permissions for Local AI Tools",
+    title: "Warden Sandbox CLI for MCP Servers & AI Agents",
     description:
       "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.",
     images: ["/og-image.png"],

@@ -1,0 +1,27 @@
+{
+  "version": "0.2.0-beta.12",
+  "description": "Deny-by-default sandbox for AI agents, MCP servers, and local AI tools",
+  "homepage": "https://warden.blog/",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "https://github.com/Prof-bilal/Warden/releases/download/v0.2.0-beta.12/warden-windows-amd64.exe",
+      "hash": "8a1db9f640c4e79ed0972d02acb60fc637a3c4e91da5ceff7e0309089b3d1eb7"
+    }
+  },
+  "bin": "warden-windows-amd64.exe",
+  "checkver": {
+    "github": "https://github.com/Prof-bilal/Warden"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/Prof-bilal/Warden/releases/download/v$version/warden-windows-amd64.exe",
+        "hash": {
+          "url": "$baseurl/SHA256SUMS",
+          "regex": "(?m)^([a-fA-F0-9]{64})\\s+warden-windows-amd64\\.exe$"
+        }
+      }
+    }
+  }
+}
