@@ -16,13 +16,13 @@ const description =
   "A local, open-source sandbox for MCP servers and coding agents. Grant only the files, hosts, and secrets a tool needs. Deny by default.";
 
 export const metadata: Metadata = {
-  title: { absolute: "Warden | Permissions for Local AI Tools" },
+  title: { absolute: "Warden Sandbox CLI for MCP Servers & AI Agents" },
   description,
   alternates: {
     canonical: SITE_URL,
   },
   openGraph: {
-    title: "Warden | Permissions for Local AI Tools",
+    title: "Warden Sandbox CLI for MCP Servers & AI Agents",
     description,
     url: SITE_URL,
     images: [
@@ -30,13 +30,13 @@ export const metadata: Metadata = {
         url: `${SITE_URL}/og-image.png`,
         width: 1200,
         height: 630,
-        alt: "Warden | Permissions for Local AI Tools",
+        alt: "Warden Sandbox CLI for MCP Servers & AI Agents",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Warden | Permissions for Local AI Tools",
+    title: "Warden Sandbox CLI for MCP Servers & AI Agents",
     description,
     images: [`${SITE_URL}/og-image.png`],
   },
@@ -109,7 +109,7 @@ export default function Home() {
           "@type": "WebPage",
           "@id": `${SITE_URL}/#webpage`,
           url: SITE_URL,
-          name: "Warden | Permissions for Local AI Tools",
+          name: "Warden Sandbox CLI for MCP Servers & AI Agents",
           description,
           isPartOf: { "@type": "WebSite", name: "Warden", url: SITE_URL },
           mainEntity: { "@id": `${SITE_URL}/#software` },
