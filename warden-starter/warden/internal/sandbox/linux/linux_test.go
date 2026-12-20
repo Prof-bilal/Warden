@@ -34,6 +34,18 @@ func TestBuildBwrapArgsBasic(t *testing.T) {
 	}
 }
 
+func TestBuildBwrapArgsTmpfsMB(t *testing.T) {
+	p := policy.Policy{Limits: policy.Limits{TmpfsMB: 32}}
+	args, err := BuildBwrapArgs([]string{"/usr/bin/true"}, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Join(args, " ")
+	if !strings.Contains(text, "--size 33554432 --tmpfs /tmp") {
+		t.Fatalf("tmpfs_mb=32 did not produce --size 33554432: %s", text)
+	}
+}
+
 func TestBuildBwrapArgsMountsTrustStoreReadOnly(t *testing.T) {
 	if findTrustStore() == "" {
 		t.Skip("no host CA bundle available")

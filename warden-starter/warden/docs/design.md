@@ -143,11 +143,13 @@ instrumentation, so the observed process cannot edit its own trace. `init`
 uses only successful observed accesses to produce a conservative starter
 policy; it omits runtime paths already provided by the Linux backend.
 
-For a sandboxed Linux run, Warden samples the resident memory of the launcher
-and its descendants every 25 ms and enforces `limits.memory_mb`. It also
-enforces `limits.timeout_s` with a wall-clock timer. On a breach it signals
-the dedicated process group with SIGTERM and escalates to SIGKILL after 750 ms
-if necessary; the breach is a structured audit event.
+For a sandboxed Linux run, Warden uses a dedicated cgroup v2 leaf to enforce
+`limits.memory_mb` (`MemoryMax` plus an 85% `MemoryHigh` watermark),
+`limits.pids_max` (default 256), and optional `limits.cpu_quota_pct`.
+`limits.tmpfs_mb` (default 64) sets the `/tmp` tmpfs size. Kernel OOM and
+limit breaches are reported as structured limit errors; `limits.timeout_s`
+remains a wall-clock supervisor timer. If cgroup v2 is unavailable, Warden
+logs one debug note and falls back to the process-group timeout supervisor.
 
 ## Policy schema (draft)
 
@@ -168,9 +170,12 @@ env:
   # (values come from the parent environment, not stored in the policy file)
 
 limits:
-  memory_mb: 512
-  timeout_s: 300
-  # process is killed if either limit is exceeded
+  memory_mb: 512          # cgroup v2 MemoryMax; MemoryHigh is 85%
+  timeout_s: 300          # wall-clock timeout
+  pids_max: 256           # default when omitted; 0 also uses the default
+  cpu_quota_pct: 0        # optional CPUQuota percentage; 0 disables
+  tmpfs_mb: 64            # /tmp tmpfs size; 0 uses the 64 MB default
+  # process is killed if a limit is exceeded
 ```
 
 Open question for M2/M3: should the policy support a "learn mode" flag that

@@ -109,19 +109,22 @@ into the sandbox.
 other workloads or causing OOM kills on the host.
 
 **Mitigation.**
-- `limits.memory_mb` is enforced on Linux by sampling the process tree's
-  resident memory every 25 ms; breach triggers SIGTERM, then SIGKILL after
-  750 ms.
-- `limits.timeout_s` enforces a wall-clock cap with the same termination
-  sequence.
-- Both breaches are recorded as structured audit events.
+- On Linux each sandbox runs in a dedicated cgroup v2 leaf (direct user
+  delegation or `systemd-run --user --scope`). `limits.memory_mb` maps to
+  `MemoryMax` with `MemoryHigh` at 85%, `limits.pids_max` (default 256) maps
+  to `pids.max`/`TasksMax`, and optional `limits.cpu_quota_pct` maps to
+  `CPUQuota`. The `/tmp` tmpfs size is set by `limits.tmpfs_mb` (default 64).
+- Kernel OOM kills and pids/cpu breaches are reported as structured
+  `LimitExceededError` failures; `limits.timeout_s` remains a wall-clock
+  supervisor timer.
+- On Linux, the old 25 ms `/proc` RSS poll runs only when cgroup v2 is
+  unavailable, with one debug note.
+- Scope cleanup kills remaining processes and removes transient units.
 
 **Gaps.**
 - macOS samples process-tree memory and applies a timer; Docker applies a
-  memory cap and supervised timeout. Sampling permits brief overshoot and
-  is not CPU throttling. Verify limits on your selected backend.
-- No platform currently throttles CPU usage or uses cgroups for resource
-  isolation.
+  memory cap and supervised timeout. Verify limits on your selected backend.
+- Non-Linux backends do not have Linux cgroup v2 CPU throttling.
 
 ### 7. Proxy bridge privilege
 
@@ -146,7 +149,7 @@ traffic to unauthorized destinations.
 | Area | Limitation |
 |---|---|
 | Network enforcement | Linux namespace failure ends execution. Docker is an isolated backend fallback; no direct unsandboxed retry exists. |
-| CPU limits | No CPU throttling or cgroup-based limits on any platform. |
+| CPU limits | Linux uses cgroup v2 CPUQuota when configured; other backends have no CPU throttling. |
 | Process-tree visibility | Limits apply to the direct child process tree only; grandchildren spawned via `fork()` + `exec()` outside the tracked tree may escape limits. |
 | macOS Seatbelt | Deprecated by Apple; may be removed in a future macOS release with no Warden fallback on native. |
 | Docker fallback | Requires a running Docker daemon. The in-container proxy bridge must be a Linux ELF binary. On macOS this requires cross-compilation. |

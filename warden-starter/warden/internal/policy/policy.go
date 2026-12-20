@@ -99,12 +99,41 @@ type Env struct {
 	Deny []string `yaml:"deny,omitempty"`
 }
 
-// Limits is the resource-limits section of a policy. Parsed for schema
-// compatibility; enforcement is M3.
+// Default resource-limit values used when the policy leaves a limit unset.
+const (
+	DefaultPidsMax = 256
+	DefaultTmpfsMB = 64
+)
+
+// Limits is the resource-limits section of a policy.
 type Limits struct {
 	MemoryMB      int       `yaml:"memory_mb,omitempty"`
 	TimeoutS      int       `yaml:"timeout_s,omitempty"`
+	PidsMax       int       `yaml:"pids_max,omitempty"`
+	CPUQuotaPct   int       `yaml:"cpu_quota_pct,omitempty"`
+	TmpfsMB       int       `yaml:"tmpfs_mb,omitempty"`
 	GrantDeadline time.Time `yaml:"-" json:"-"`
+}
+
+// EffectivePidsMax returns the configured process/task limit or the default.
+func (l Limits) EffectivePidsMax() int {
+	if l.PidsMax > 0 {
+		return l.PidsMax
+	}
+	return DefaultPidsMax
+}
+
+// EffectiveTmpfsMB returns the configured /tmp tmpfs size or the default.
+func (l Limits) EffectiveTmpfsMB() int {
+	if l.TmpfsMB > 0 {
+		return l.TmpfsMB
+	}
+	return DefaultTmpfsMB
+}
+
+// TmpfsBytes returns the /tmp tmpfs size in bytes.
+func (l Limits) TmpfsBytes() int64 {
+	return int64(l.EffectiveTmpfsMB()) * 1024 * 1024
 }
 
 // MCP is the MCP proxy section of a policy. When present, enables MCP
@@ -352,6 +381,21 @@ func (p *Policy) Validate() error {
 	}
 	if uint64(p.Limits.TimeoutS) > uint64((time.Duration(1<<63-1))/time.Second) {
 		return fmt.Errorf("limits.timeout_s is too large")
+	}
+	if p.Limits.PidsMax < 0 {
+		return fmt.Errorf("limits.pids_max must not be negative")
+	}
+	if p.Limits.CPUQuotaPct < 0 {
+		return fmt.Errorf("limits.cpu_quota_pct must not be negative")
+	}
+	if p.Limits.CPUQuotaPct > 10000 {
+		return fmt.Errorf("limits.cpu_quota_pct is too large")
+	}
+	if p.Limits.TmpfsMB < 0 {
+		return fmt.Errorf("limits.tmpfs_mb must not be negative")
+	}
+	if uint64(p.Limits.TmpfsMB) > ^uint64(0)/(1024*1024) {
+		return fmt.Errorf("limits.tmpfs_mb is too large")
 	}
 	// Validate MCP section if present.
 	if p.MCP != nil {

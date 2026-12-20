@@ -147,24 +147,31 @@ sandboxed process.
 limits:
   memory_mb: 512
   timeout_s: 300
+  pids_max: 256
+  cpu_quota_pct: 0
+  tmpfs_mb: 64
 ```
 
 | Sub-field | Type | Required | Default | Description |
 |---|---|---|---|---|
-| `memory_mb` | `int` | No | `0` (no limit) | Resident memory cap for the entire process tree. Sampled every 25 ms; exceeded processes receive SIGTERM then SIGKILL after 750 ms. |
-| `timeout_s` | `int` | No | `0` (no limit) | Wall-clock timeout. Breach triggers the same SIGTERM → SIGKILL sequence. |
+| `memory_mb` | `int` | No | `0` (no limit) | Hard memory cap for the whole sandbox cgroup. On Linux it maps to cgroup v2 `MemoryMax`, with `MemoryHigh` at 85%. |
+| `timeout_s` | `int` | No | `0` (no limit) | Wall-clock timeout supervised by Warden. |
+| `pids_max` | `int` | No | `256` | Maximum tasks/processes in the sandbox cgroup (`pids.max`; `TasksMax` in a systemd scope). |
+| `cpu_quota_pct` | `int` | No | `0` (disabled) | Optional CPU bandwidth limit as a percentage of one CPU (`CPUQuota`). |
+| `tmpfs_mb` | `int` | No | `64` | Size of the sandbox `/tmp` tmpfs in MB; passed as `--size` to bubblewrap. |
 
 **Validation rules:**
 
 - Values must not be negative.
-- `memory_mb` must not overflow when converted to bytes.
+- `memory_mb`, `tmpfs_mb`, and `pids_max` must not overflow when converted.
+- `cpu_quota_pct` must not exceed 10000.
 - `timeout_s` must not overflow a `time.Duration`.
 
 > **Enforced**Linux (bwrap) backend. macOS and Docker backends do not
 > currently enforce these limits; the values are parsed for schema
-> compatibility but silently ignored. No CPU throttling is available on any
-> platform. For interactive `warden agent` sessions with `broker:` `ask` rules,
-> set `limits.timeout_s: 0` so approval waits do not hit a wall-clock timeout.
+> compatibility. For interactive `warden agent` sessions with `broker:` `ask`
+> rules, set `limits.timeout_s: 0` so approval waits do not hit a wall-clock
+> timeout.
 
 ## `broker` (with `agent`)
 

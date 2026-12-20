@@ -93,15 +93,27 @@ env:
 # Warden terminates the process group cleanly when a limit is breached.
 # Set to 0 or omit to disable that particular limit.
 limits:
-  # Resident memory cap for the entire process tree (in MB). Use this to bound
-  # memory leaks or runaway allocations. Example: 128 for lightweight servers,
-  # 512+ for database or media-heavy workloads.
+  # Resident memory cap for the entire process tree (in MB). On Linux this is
+  # enforced by cgroup v2 MemoryMax with a MemoryHigh watermark at 85%. Use
+  # this to bound memory leaks or runaway allocations. Example: 128 for
+  # lightweight servers, 512+ for database or media-heavy workloads.
   memory_mb: 256
 
   # Wall-clock time limit (in seconds). Useful for preventing hangs or
   # indefinite loops. Long-running tasks (migrations, exports) may need higher
   # values or a longer timeout.
   timeout_s: 300
+
+  # Maximum number of tasks/processes in the sandbox cgroup. Defaults to 256
+  # when omitted or 0. Protects against fork bombs.
+  pids_max: 256
+
+  # Optional CPU bandwidth limit as a percentage of one CPU (100 = one core).
+  # 0 or omitted disables CPU throttling.
+  cpu_quota_pct: 0
+
+  # Size of the sandbox /tmp tmpfs in MB. Defaults to 64 when omitted or 0.
+  tmpfs_mb: 64
 
 # Optional Linux agent workspace (use `warden agent`, not `warden run`).
 # Requires exactly one filesystem grant equal to agent.workspace; replace the

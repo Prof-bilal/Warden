@@ -27,9 +27,9 @@ func (e *LimitExceededError) Error() string {
 	return fmt.Sprintf("resource limit exceeded: %s (%s)", e.Kind, e.Limit)
 }
 
-// waitWithLimits waits for cmd while monitoring the whole child process tree.
-// Commands run in their own process group, so graceful termination reaches
-// the bridge, server, and any workers rather than only the outer launcher.
+// waitWithLimits waits for cmd using the legacy fallback path. Production
+// runs pass a cgroupScope through waitWithLimitsScoped so memory and pids
+// limits are enforced by the kernel.
 func waitWithLimits(cmd *exec.Cmd, limits policy.Limits) (*LimitExceededError, error) {
 	limitErr, _, runErr := waitWithLimitsCtx(cmd, limits, nil)
 	return limitErr, runErr
@@ -37,10 +37,22 @@ func waitWithLimits(cmd *exec.Cmd, limits policy.Limits) (*LimitExceededError, e
 
 // waitWithLimitsCtx behaves like waitWithLimits but additionally aborts when
 // ctx ends (interactive approval mode requesting a restart after a
-// filesystem grant). restarted reports that cancellationnot process exit
-// or a limit breachended the wait; the caller must terminate the group
-// (done here) and translate the outcome, typically into a respawn.
+// filesystem grant). restarted reports that cancellation, not process exit
+// or a limit breach, ended the wait.
 func waitWithLimitsCtx(cmd *exec.Cmd, limits policy.Limits, ctx context.Context) (limitErr *LimitExceededError, restarted bool, runErr error) {
+	return waitWithLimitsCtxScoped(cmd, limits, ctx, nil)
+}
+
+func waitWithLimitsScoped(cmd *exec.Cmd, limits policy.Limits, scope *cgroupScope) (*LimitExceededError, error) {
+	limitErr, _, runErr := waitWithLimitsCtxScoped(cmd, limits, nil, scope)
+	return limitErr, runErr
+}
+
+// waitWithLimitsCtxScoped is the wall-clock timeout and approval-cancel
+// supervisor. Memory is enforced by the cgroup scope with no periodic /proc
+// reads. Only when scope is nil (cgroup v2 unavailable) does it enable the
+// legacy 25ms RSS polling fallback.
+func waitWithLimitsCtxScoped(cmd *exec.Cmd, limits policy.Limits, ctx context.Context, scope *cgroupScope) (limitErr *LimitExceededError, restarted bool, runErr error) {
 	duration, reason := limits.WallClockLimit(time.Now())
 	if limits.MemoryMB == 0 && reason == "" && ctx == nil {
 		return nil, false, cmd.Wait()
@@ -55,9 +67,12 @@ func waitWithLimitsCtx(cmd *exec.Cmd, limits policy.Limits, ctx context.Context)
 		defer timer.Stop()
 		timeout = timer.C
 	}
+
+	// Fallback ONLY: cgroup v2 unavailable. On normal cgroup runs no ticker
+	// or /proc sampling exists.
 	var ticks <-chan time.Time
 	var ticker *time.Ticker
-	if limits.MemoryMB > 0 {
+	if scope == nil && limits.MemoryMB > 0 {
 		ticker = time.NewTicker(25 * time.Millisecond)
 		defer ticker.Stop()
 		ticks = ticker.C
@@ -71,6 +86,9 @@ func waitWithLimitsCtx(cmd *exec.Cmd, limits policy.Limits, ctx context.Context)
 	for {
 		select {
 		case err := <-done:
+			if scope != nil && limits.MemoryMB > 0 && scope.memoryExceeded(limits) {
+				return &LimitExceededError{Kind: "memory", Limit: fmt.Sprintf("%dMB", limits.MemoryMB)}, false, err
+			}
 			return nil, false, err
 		case <-cancel:
 			// Approval restart: the group is terminated so the CLI can
@@ -108,6 +126,7 @@ func terminateProcessGroup(pid int, done <-chan error) error {
 	}
 }
 
+// processTreeRSS is only used by the cgroup-unavailable fallback path.
 func processTreeRSS(root int) (uint64, error) {
 	seen := make(map[int]bool)
 	queue := []int{root}

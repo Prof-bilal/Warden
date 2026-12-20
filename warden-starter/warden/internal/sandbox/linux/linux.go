@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -116,7 +117,7 @@ func buildBwrapArgs(cmd []string, p policy.Policy, denied []string) ([]string, e
 	// any path under it is mounted, so a bind to /tmp/foo needs a --dir
 	// mountpoint inside the tmpfs (bwrap applies mounts in order and a
 	// tmpfs mounted later would hide the earlier bind).
-	args = append(args, "--dev", "/dev", "--proc", "/proc", "--size", "67108864", "--tmpfs", "/tmp")
+	args = append(args, "--dev", "/dev", "--proc", "/proc", "--size", strconv.FormatInt(p.Limits.TmpfsBytes(), 10), "--tmpfs", "/tmp")
 
 	// Runtime base (read-only).
 	for _, base := range runtimeBase {
@@ -371,23 +372,37 @@ func runWithEnvAndAudit(cmd []string, p policy.Policy, parentEnv []string, logge
 		}
 		runArgs = append(append(traceArgs, setpriv), runArgs...)
 	}
-	sub := exec.Command(program, runArgs...) // #nosec G204 -- user-specified program argv; no shell, the program is what Warden sandboxes
-	if observeDir == "" {
-		sub.Stdin = os.Stdin
-	}
-	sub.Stdout = os.Stdout
-	sub.Stderr = os.Stderr
-	// A dedicated group lets M3 cleanly terminate all descendants when a
-	// policy limit is breached without ever signalling Warden itself.
-	sub.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	// Deny by default for the environment: only policy-allowlisted names
 	// are forwarded from the parent.
-	sub.Env = append(envfilter.FilterDenied(parentEnv, p.EnvAllowlist(), p.EnvDenylist()),
+	env := append(envfilter.FilterDenied(parentEnv, p.EnvAllowlist(), p.EnvDenylist()),
 		"HTTP_PROXY=http://127.0.0.1:18080",
 		"HTTPS_PROXY=http://127.0.0.1:18080",
 		"ALL_PROXY=http://127.0.0.1:18080",
 		"NO_PROXY="+proxyBypassHosts,
 	)
+
+	// Put the child in a dedicated cgroup v2 leaf so memory, pids, and CPU
+	// limits are enforced by the kernel instead of 25ms /proc polling.
+	scope, scopeErr := newCgroupScope(p.Limits)
+	if scopeErr != nil {
+		logCgroupFallback(scopeErr)
+	}
+	defer scope.cleanup()
+
+	sub, env := scope.command(program, runArgs, env) // #nosec G204 -- user-specified program argv; no shell, the program is what Warden sandboxes
+	if observeDir == "" {
+		sub.Stdin = os.Stdin
+	}
+	sub.Stdout = os.Stdout
+	sub.Stderr = os.Stderr
+	// A dedicated group lets Warden cleanly terminate all descendants when a
+	// policy limit is breached without ever signalling Warden itself.
+	sub.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if scope != nil && scope.kind == "direct" {
+		sub.SysProcAttr.UseCgroupFD = true
+		sub.SysProcAttr.CgroupFD = int(scope.directDir.Fd())
+	}
+	sub.Env = env
 
 	// The child runs in its own process group, so a terminal Ctrl-C or an
 	// MCP client's SIGTERM reaches only Warden. Without this, Warden would
@@ -402,6 +417,9 @@ func runWithEnvAndAudit(cmd []string, p policy.Policy, parentEnv []string, logge
 	}
 	if err := sub.Start(); err != nil {
 		return 0, fmt.Errorf("start sandboxed process: %w", err)
+	}
+	if scope != nil {
+		scope.afterStart(sub.Process.Pid)
 	}
 
 	exited := make(chan struct{})
@@ -441,7 +459,7 @@ func runWithEnvAndAudit(cmd []string, p policy.Policy, parentEnv []string, logge
 	var limitErr *LimitExceededError
 	if prompter != nil {
 		var restarted bool
-		limitErr, restarted, runErr = waitWithLimitsCtx(sub, p.Limits, ctx)
+		limitErr, restarted, runErr = waitWithLimitsCtxScoped(sub, p.Limits, ctx, scope)
 		if restarted {
 			// Preserve the partial trace as evidence, then ask the CLI
 			// to respawn under the widened policy file.
@@ -451,7 +469,7 @@ func runWithEnvAndAudit(cmd []string, p policy.Policy, parentEnv []string, logge
 			return 0, approve.ErrRestartRequested
 		}
 	} else {
-		limitErr, runErr = waitWithLimits(sub, p.Limits)
+		limitErr, runErr = waitWithLimitsScoped(sub, p.Limits, scope)
 	}
 	if tracePath != "" {
 		if err := importTraceFile(tracePath, logger); err != nil {

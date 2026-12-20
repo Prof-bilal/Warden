@@ -180,12 +180,13 @@ View with `warden logs [--tail N] [--follow]`.
 
 ## Limits enforcement (Linux)
 
-`limits.memory_mb` is enforced by sampling the resident memory of the
-launcher process group every 25 ms. `limits.timeout_s` is a wall-clock timer.
-On breach:
-
-1. SIGTERM is sent to the process group.
-2. After 750 ms, SIGKILL is sent if the process has not exited.
-3. A structured `limit` audit event is logged.
+On Linux, `limits.memory_mb`, `limits.pids_max` (default 256), and optional
+`limits.cpu_quota_pct` are enforced by a dedicated cgroup v2 leaf
+(`MemoryMax` with an 85% `MemoryHigh` watermark, `pids.max`/`TasksMax`,
+`CPUQuota`). `limits.tmpfs_mb` (default 64) sets the `/tmp` tmpfs size.
+`limits.timeout_s` remains a wall-clock timer. Kernel OOM and limit breaches
+are reported as structured limit errors. If cgroup v2 is unavailable, Warden
+logs one debug note and falls back to the legacy 25 ms RSS sampling path and
+process-group termination (SIGTERM, then SIGKILL after 750 ms).
 
 Limits are **not** currently enforced on macOS or Docker backends.

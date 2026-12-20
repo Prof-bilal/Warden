@@ -87,6 +87,12 @@ func ProposeFileGrant(action, resource string) (grant string, write bool, ok boo
 // Normalize is called by Load after ResolvePaths, so grants are absolute
 // here. It also dedups and sorts both lists for stable output.
 func (p *Policy) Normalize() {
+	if p.Limits.PidsMax == 0 {
+		p.Limits.PidsMax = DefaultPidsMax
+	}
+	if p.Limits.TmpfsMB == 0 {
+		p.Limits.TmpfsMB = DefaultTmpfsMB
+	}
 	p.Filesystem.Read = dedupSorted(p.Filesystem.Read)
 	p.Filesystem.Write = dedupSorted(p.Filesystem.Write)
 	kept := p.Filesystem.Read[:0]

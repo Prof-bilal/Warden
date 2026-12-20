@@ -258,10 +258,44 @@ func TestAdvisories(t *testing.T) {
 }
 
 func TestValidateRejectsNegativeLimits(t *testing.T) {
-	for _, limits := range []Limits{{MemoryMB: -1}, {TimeoutS: -1}} {
+	for _, limits := range []Limits{{MemoryMB: -1}, {TimeoutS: -1}, {PidsMax: -1}, {CPUQuotaPct: -1}, {TmpfsMB: -1}} {
 		p := Policy{Limits: limits}
 		if err := p.Validate(); err == nil {
 			t.Errorf("Validate(%+v) succeeded, want error", limits)
 		}
+	}
+}
+
+func TestLimitsDefaultsAndParsing(t *testing.T) {
+	path := writeTempPolicy(t, `
+filesystem: {}
+limits:
+  pids_max: 64
+  cpu_quota_pct: 50
+  tmpfs_mb: 32
+`)
+	p, err := Load(path)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if p.Limits.PidsMax != 64 || p.Limits.CPUQuotaPct != 50 || p.Limits.TmpfsMB != 32 {
+		t.Fatalf("Limits = %+v", p.Limits)
+	}
+
+	defaults, err := Load(writeTempPolicy(t, "filesystem: {}\n"))
+	if err != nil {
+		t.Fatalf("Load defaults: %v", err)
+	}
+	if defaults.Limits.PidsMax != DefaultPidsMax || defaults.Limits.TmpfsMB != DefaultTmpfsMB || defaults.Limits.CPUQuotaPct != 0 {
+		t.Fatalf("default Limits = %+v", defaults.Limits)
+	}
+}
+
+func TestLimitsTmpfsBytes(t *testing.T) {
+	if got := (Limits{TmpfsMB: 32}).TmpfsBytes(); got != 32*1024*1024 {
+		t.Fatalf("TmpfsBytes(32) = %d", got)
+	}
+	if got := (Limits{}).TmpfsBytes(); got != 64*1024*1024 {
+		t.Fatalf("TmpfsBytes(default) = %d", got)
 	}
 }
