@@ -56,8 +56,10 @@ func TestSanitizeTerminalText(t *testing.T) {
 }
 
 func TestDiscoverConsoleSessionsPrunesStaleAndAttachesLive(t *testing.T) {
+	// Keep stateDir short so the operator Unix socket stays under the 104-byte
+	// sun_path limit even when CI sets a long TMPDIR.
 	base := ""
-	if runtime.GOOS == "darwin" {
+	if runtime.GOOS != "windows" {
 		base = "/tmp"
 	}
 	stateDir, err := os.MkdirTemp(base, "wb-con-")
