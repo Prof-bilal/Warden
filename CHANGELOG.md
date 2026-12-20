@@ -3,6 +3,28 @@
 All notable Warden changes are recorded here. Platform behavior and verification
 scope are documented separately.
 
+## 0.2.0-beta.13
+
+This preview release follows `0.2.0-beta.12` and is published to npm with the
+`beta` dist-tag. `latest` is unchanged.
+
+### Added
+
+- Add the host-side agent broker and the `warden console` approval terminal
+  for interactive agent sessions. Recipes support risk-tiered HTTP GETs,
+  two-stage npm publish, and read-only outside-file snapshots, with allow, ask,
+  and deny decisions recorded in the audit ledger.
+- Enforce Linux sandbox limits with a dedicated cgroup v2 leaf where cgroup v2
+  is available. `limits.memory_mb`, `limits.pids_max`, and `limits.cpu_quota_pct`
+  map to cgroup controls; `limits.tmpfs_mb` sets the `/tmp` tmpfs size. When
+  cgroup v2 is unavailable, Warden logs a debug note and uses the legacy
+  process-group fallback.
+
+### Changed
+
+- Refresh the Warden 2.0 landing site, documentation, and distribution prep
+  for the next release series.
+
 ## 0.2.0-beta.12
 
 - Add the Linux Autopilot preview for approved offline local programs. Warden

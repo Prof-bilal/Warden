@@ -13,7 +13,7 @@ approve. Warden turns broad user permissions into a small, reviewable policy.
 [![license](https://img.shields.io/badge/license-MIT-blue?style=flat-square)](LICENSE)
 
 > Warden is pre-1.0 security software. The current preview is
-> `0.2.0-beta.12`. Read the [security model and
+> `0.2.0-beta.13`. Read the [security model and
 > limitations](https://warden.blog/docs/security) before protecting sensitive
 > workloads, and verify native enforcement on the machine where you deploy.
 
@@ -39,7 +39,7 @@ warden doctor
 ```
 
 `@beta` tracks the 2.0 preview. Pin the exact release with
-`npm install -g warden-sandbox-cli@0.2.0-beta.12`.
+`npm install -g warden-sandbox-cli@0.2.0-beta.13`.
 
 `warden doctor` checks whether the selected backend and its required primitives
 are ready. For release downloads, source builds, and per-OS prerequisites, see
@@ -136,7 +136,7 @@ The MCP compatibility matrix classifies 18 servers: **14 pass**, **2
 conditional**, and **2 documented failures**. These are fixture
 classifications, not a guarantee for every upstream service or configuration.
 
-Beta.12 CI results:
+Last recorded preview CI results (beta.12):
 
 - **Linux:** native containment and the sanitized workspace check passed.
 - **macOS:** native containment, MCP gateway lifecycle, and Seatbelt integration
